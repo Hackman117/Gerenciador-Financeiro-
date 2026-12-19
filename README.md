@@ -15,9 +15,9 @@
 
 ---
 
-> **Estado visual:** o painel já apareceu no Edge, mas a execução ainda não é estável e o modo demo
-> não foi carregado nesta sessão. As capturas reais serão adicionadas depois de validar uma abertura
-> estável com dados fictícios; este README não usa mockups como se fossem o app.
+> **Estado visual:** o painel abriu no Edge e uma atualização mostrou carregamento transitório antes
+> de recuperar. A estabilidade em sessão limpa e o modo demo seguro ainda não foram validados. As
+> capturas reais serão adicionadas após essa validação; este README não apresenta mockups como o app.
 
 ## Prévia do produto
 
@@ -240,7 +240,7 @@ dart run build_runner build     # regenerar o código do drift
 
 Os 12 arquivos em `test/` cobrem banco e dinheiro, contas, transações, categorias, botões/widgets,
 cartões e parcelas, autenticação/rotas, recorrências/metas, relatórios, dados de demo e smoke das
-telas. A última execução registrada passou com **154 testes**; `flutter analyze` terminou com **50
+telas. A última execução registrada passou com **155 testes**; `flutter analyze` terminou com **50
 itens informativos/depreciação**. Cobertura instrumentada permanece **não medida**. O inventário por
 área está em [`docs/funcionalidades.md`](docs/funcionalidades.md), e a linha de base em
 [`docs/testing/regra-obrigatoria-de-testes.md`](docs/testing/regra-obrigatoria-de-testes.md).

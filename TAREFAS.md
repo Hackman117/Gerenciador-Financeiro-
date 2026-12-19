@@ -4,13 +4,14 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 
 ## Situação observada
 
-- **App / primeira abertura:** o build web release compilou e o Edge chegou a renderizar o shell/painel uma vez, ainda vazio. Em uma recarga posterior, o shell permaneceu visível e o conteúdo do painel ficou no indicador de carregamento. Portanto o erro não está confirmado como falha de `runApp`; investigar primeiro as consultas de `dashboardProvider` e as streams Drift/WASM, além de repetir a abertura limpa.
+- **App / primeira abertura:** em 19/12/2026, uma atualização no Edge mostrou o indicador de carregamento no primeiro quadro; na captura seguinte, o painel vazio havia carregado. Isso reproduz uma espera transitória, mas não confirma o travamento prolongado relatado antes. Repetir em sessões limpas e guardar logs do navegador.
 - **Inicialização:** `main()` aguarda locale, abre `AppDatabase`, chama `ensureDefaultAccount()` e só então chama `runApp`. O Drift usa `sqlite3.wasm`/`drift_worker.js`; o console anterior indicou fallback para IndexedDB compartilhado. Erros de extensões no Edge precisam ser separados dos erros do app.
-- **Testes:** há 12 arquivos `*_test.dart`. `flutter test --no-pub` passou com **154 testes, 0 falhas** em 19/12/2026. `flutter analyze --no-pub` terminou com **50 itens informativos/deprecation**, sem erros de compilação evidentes. Cobertura estrutural continua **não medida**; o número textual aproximado de declarações é 148 e não substitui a execução.
+- **Testes:** há 12 arquivos `*_test.dart`. `flutter test --no-pub` passou com **155 testes, 0 falhas** após o teste de recuperação do dashboard. `flutter analyze --no-pub` terminou com **50 itens informativos/deprecation** e nenhum erro; o comando retorna código 1 por esses itens. Cobertura estrutural continua **não medida**; o número textual aproximado de declarações é 148 e não substitui a execução.
 - **Código:** `lib/data/database.dart` concentra schema e operações de muitas áreas; tabelas de cartão usam SQL fora do schema Drift.
 - **Docs:** a estrutura para regras, arquitetura, testes, inventário, README e tarefas foi criada/adaptada dos projetos vizinhos. O README já aponta os assets WASM/worker presentes em `web/` e não os descreve como ausentes.
 - **Marca/UI:** paleta atual é verde `#0E9F6E` com temas claro/escuro. Logo SVG, favicon, manifest e README usam a identidade FinaMind; a marca ainda não está integrada aos ícones nativos nem ao cabeçalho do app. Capturas reais com dados de demo seguem pendentes.
 - **Segurança do demo:** `DemoData.load()` chama `clearAllData()` e apaga todos os dados locais antes de semear exemplos; `DemoData.clear()` também deixa o banco limpo. A tela pede confirmação, mas não preserva nem restaura os dados reais. Implementar um sandbox separado é bloqueio antes de usar demo para apresentação em um perfil com dados.
+- **Recuperação do dashboard:** a consulta agora tem limite de 20 segundos, mostra mensagem pt-BR e botão “Tentar novamente” em caso de falha/tempo excedido. Teste de widget confirma erro → nova tentativa → painel. Ainda falta identificar e corrigir a causa de qualquer timeout real.
 - **Transferências:** o código já aceita transferência entre contas, conta de origem/destino, valor, data, descrição e notas. Ainda não existe um canal de pagamento PIX separado nem rastreio de origem de renda para despesas.
 
 ## Próxima sequência
@@ -19,15 +20,16 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 
 - [x] Compilar o build web release; a execução compilou nesta máquina em 19/12/2026.
 - [x] Confirmar que o servidor local serviu a aplicação e que o Edge mostrou o shell/painel pelo menos uma vez.
-- [ ] Reproduzir a tela de carregamento em sessão limpa e guardar logs do app sem ruído de extensão.
+- [x] Reproduzir a espera transitória ao atualizar o Edge: o próximo quadro mostrou o painel; travamento persistente ainda não reproduzido.
+- [ ] Abrir sessão limpa e guardar console/logs do navegador sem ruído de extensão.
 - [ ] Instrumentar e diagnosticar `dashboardProvider` (queries agregadas e `.first` das streams) e conexão Drift/WASM; separar da espera pré-`runApp` em `main()`.
 - [ ] Fazer abertura estável em duas sessões/recargas no Edge; incluir teste visível para loading, sucesso vazio e erro.
-- [ ] Se a causa estiver no bootstrap/provider, expor erro recuperável em pt-BR e teste de regressão.
+- [x] Expor erro recuperável em pt-BR no dashboard, limite de 20 s e teste de regressão com nova tentativa.
 - [ ] Validar Android com SQLite nativo no emulador/aparelho para comparar o comportamento com Web/WASM.
 
 ### P1 — qualidade e arquitetura
 
-- [x] Rodar análise e suíte atual; registrar 50 itens informativos/deprecation e 154 testes aprovados, sem confundir INFO com erro.
+- [x] Rodar análise e suíte atual; registrar 50 itens informativos/deprecation e 155 testes aprovados, sem confundir INFO com erro.
 - [ ] Rodar `flutter test --coverage` e documentar a linha de base real.
 - [ ] Testar migrações de bancos v1/v2 para v3; documentar que cartões são SQL manual e não têm migração de schema versionada pelo Drift.
 - [ ] Trazer cartões, compras e parcelas para tabelas Drift versionadas com migração aditiva e testes de preservação.

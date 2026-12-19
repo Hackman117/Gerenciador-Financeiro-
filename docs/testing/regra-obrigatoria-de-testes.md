@@ -31,7 +31,7 @@ Não enfraquecer asserções, ignorar testes, reduzir thresholds para ficar verd
 
 - Inventário estático atual: 12 arquivos `*_test.dart`, cerca de 148 chamadas `test`/`testWidgets` (contagem textual, não resultado de execução).
 - Os testes cobrem contas, transações, orçamento/metas/recorrência, cartões, autenticação, banco, dados demo, relatórios, dinheiro, botões e smoke de telas.
-- Execução registrada em 19/12/2026: `flutter test --no-pub` — **154 testes passaram, 0 falhas**. `flutter analyze --no-pub` concluiu com **50 informações/avisos de depreciação**, sem erros de análise que bloqueassem a execução.
+- Execução registrada em 19/12/2026: `flutter test --no-pub` — **155 testes passaram, 0 falhas**. `flutter analyze --no-pub` concluiu com **50 informações/avisos de depreciação** e nenhum erro de análise (retorno 1 por itens informativos).
 - Flutter/Dart neste ambiente: Flutter **3.50.3 stable**, Dart **3.14.3**. O projeto declara `sdk: ^3.13.5`.
 - Cobertura percentual/por linha/branches: **não medida**; `flutter test` não produz por si só relatório de cobertura.
 - Próximo gate: `flutter test --coverage`, registrar o relatório e iniciar smoke real de Web/WASM e Android. Resolver falhas sem definir percentual obrigatório antes da linha de base.

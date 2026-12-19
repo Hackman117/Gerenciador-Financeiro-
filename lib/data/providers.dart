@@ -163,6 +163,18 @@ class DashboardData {
 
 final dashboardProvider = FutureProvider<DashboardData>((ref) async {
   final db = ref.watch(databaseProvider);
+  return loadDashboardData(db).timeout(
+    const Duration(seconds: 20),
+    onTimeout: () => throw const DashboardLoadTimeoutException(),
+  );
+});
+
+/// Um erro de leitura não deve deixar o panorama no carregamento para sempre.
+class DashboardLoadTimeoutException implements Exception {
+  const DashboardLoadTimeoutException();
+}
+
+Future<DashboardData> loadDashboardData(AppDatabase db) async {
 
   final now = DateTime.now();
   final monthStart = DateTime(now.year, now.month, 1);
@@ -235,7 +247,7 @@ final dashboardProvider = FutureProvider<DashboardData>((ref) async {
     recent: recent,
     accounts: accounts,
   );
-});
+}
 
 /// Comparativo do mês atual com o anterior (para os insights do dashboard).
 final monthCompareProvider = FutureProvider<({int income, int expense, int prevIncome, int prevExpense})>(

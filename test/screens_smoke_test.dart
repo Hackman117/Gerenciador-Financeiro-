@@ -263,6 +263,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('falha ao carregar panorama oferece uma nova tentativa', (tester) async {
+    container.dispose();
+    var attempts = 0;
+    container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        dashboardProvider.overrideWith((ref) async {
+          attempts++;
+          if (attempts == 1) throw StateError('erro de teste');
+          return loadDashboardData(ref.watch(databaseProvider));
+        }),
+      ],
+    );
+
+    await pumpScreen(tester, const DashboardScreen());
+    expect(find.text('Não foi possível carregar o panorama.'), findsOneWidget);
+    expect(find.text('Seus dados continuam salvos neste dispositivo. Tente novamente.'), findsOneWidget);
+
+    await tester.tap(find.text('Tentar novamente'));
+    await flushAsync(tester);
+
+    expect(attempts, 2);
+    expect(find.text('Panorama do mês'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('trocar o periodo do relatorio nao deixa o grafico antigo no ar', (tester) async {
     await seedMonth();
     await pumpScreen(tester, const ReportsScreen());
