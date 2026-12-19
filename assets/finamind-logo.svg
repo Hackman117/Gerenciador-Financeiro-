@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="120" viewBox="0 0 480 120" fill="none">
+  <defs>
+    <linearGradient id="mark" x1="12" y1="8" x2="104" y2="108" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#16B981"/>
+      <stop offset="1" stop-color="#087451"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="104" height="104" rx="30" fill="url(#mark)"/>
+  <path d="M33 72.5c10-1 14.5-13.5 24-13.5 8 0 11 8 18 8 7.5 0 10.5-10 21-15" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M82 51h14v14" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="34" cy="84" r="4" fill="#D1FAE5"/>
+  <text x="132" y="72" fill="#102A22" font-family="Segoe UI, Arial, sans-serif" font-size="48" font-weight="750" letter-spacing="-2">FinaMind</text>
+  <text x="135" y="96" fill="#557268" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="500" letter-spacing="2.1">FINANÇAS COM CLAREZA</text>
+</svg>

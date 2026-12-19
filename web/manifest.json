@@ -1,11 +1,11 @@
 {
-    "name": "finamind",
-    "short_name": "finamind",
+    "name": "FinaMind — Gerenciador Financeiro",
+    "short_name": "FinaMind",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F4F6F5",
+    "theme_color": "#0E9F6E",
+    "description": "Finanças pessoais em português, com dados locais e sincronização opcional.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
@@ -30,6 +30,12 @@
             "sizes": "512x512",
             "type": "image/png",
             "purpose": "maskable"
+        },
+        {
+            "src": "icons/finamind.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
         }
     ]
 }

@@ -1,3 +1,38 @@
+<div align="center">
+
+<img src="assets/finamind-logo.svg" alt="FinaMind — logo" width="360" />
+
+### Organize seu dinheiro. Decida com clareza.
+
+**Finanças pessoais em português, com dados locais e sincronização opcional.**
+
+![Flutter](https://img.shields.io/badge/Flutter-multiplataforma-02569B?logo=flutter&logoColor=white)
+![Dart](https://img.shields.io/badge/Dart-3.13%2B-0175C2?logo=dart&logoColor=white)
+![Offline](https://img.shields.io/badge/uso-local--first-SQLite-0E9F6E)
+![Testes](https://img.shields.io/badge/testes-Flutter%20test-4B7BEC)
+
+</div>
+
+---
+
+> **Estado visual:** o painel já apareceu no Edge, mas a execução ainda não é estável e o modo demo
+> não foi carregado nesta sessão. As capturas reais serão adicionadas depois de validar uma abertura
+> estável com dados fictícios; este README não usa mockups como se fossem o app.
+
+## Prévia do produto
+
+O FinaMind reúne o acompanhamento financeiro em um único lugar:
+
+| Visão geral | Lançamentos | Planejamento |
+|---|---|---|
+| Saldo, entradas e saídas, gráficos por período e movimentações recentes. | Receitas, despesas e transferências entre contas, com filtros e edição. | Orçamentos, metas, recorrências, cartões e relatórios. |
+
+**Capturas reais:** pendentes até o app abrir de forma estável no Edge/Chrome com dados de demonstração.
+Veja o estado e os critérios em [`TAREFAS.md`](TAREFAS.md#p2--apresentacao-do-produto).
+
+> A logo e os ícones vetoriais ficam em [`assets/finamind-logo.svg`](assets/finamind-logo.svg) e
+> [`web/icons/finamind.svg`](web/icons/finamind.svg). O manifest e o favicon já usam a identidade FinaMind.
+
 # FinaMind — Gerenciador Financeiro Pessoal
 
 App de finanças pessoais feito em Flutter: lance receitas, despesas e transferências, acompanhe
@@ -5,7 +40,7 @@ orçamentos, metas e recorrências, controle cartões de crédito com parcelas e
 **Funciona 100% offline** — a sincronização em nuvem (Supabase) é opcional e só existe no build em
 que você informar as credenciais.
 
-- **Plataformas:** Android (principal), iOS, Web, Windows, macOS, Linux
+- **Plataformas planejadas:** Android (principal), iOS, Web, Windows, macOS, Linux. O suporte real varia por plugin; veja a tabela de validação abaixo.
 - **Idioma da interface:** português (BR) — moeda `R$`, datas `dd/MM/yyyy`
 - **Sem backend obrigatório:** todo o dado vive num SQLite local no dispositivo
 
@@ -23,10 +58,14 @@ que você informar as credenciais.
 8. [Testes e análise estática](#testes-e-análise-estática)
 9. [Suporte por plataforma](#suporte-por-plataforma)
 10. [Roadmap](#roadmap)
+11. [Documentos do projeto](#documentos-do-projeto)
 
 ---
 
 ## Recursos
+
+> Recursos descritos abaixo estão presentes no código. O inventário de testes e os limites de validação
+> visual/plataforma ficam em [`docs/funcionalidades.md`](docs/funcionalidades.md).
 
 Navegação em 10 abas (`NavigationRail` acima de 720px de largura, stack simples no celular):
 
@@ -46,11 +85,15 @@ Navegação em 10 abas (`NavigationRail` acima de 720px de largura, stack simple
 Também: **lixeira** com soft delete e restauração, **trava por PIN** na abertura, telas de
 autenticação (`/entrar`, `/conta`) e criação rápida por FAB (`/nova-transacao`).
 
+> **Atenção ao modo demonstração:** o carregador atual substitui o banco local inteiro e não guarda
+> cópia para sair do demo. Até o isolamento descrito em [`TAREFAS.md`](TAREFAS.md) ser implementado,
+> não carregue exemplos em um perfil que tenha dados reais.
+
 ## Stack
 
 | Papel | Biblioteca |
 |---|---|
-| UI / SDK | Flutter 3.47 · Dart 3.13 (`sdk: ^3.13.5`) |
+| UI / SDK | Flutter stable; ambiente validado: **3.50.3 / Dart 3.14.3** (`sdk: ^3.13.5`) |
 | Estado e injeção | `flutter_riverpod` 3 |
 | Roteamento | `go_router` 18 (com redirect de autenticação) |
 | Persistência | `drift` 2 + `drift_flutter` (SQLite) |
@@ -95,10 +138,10 @@ android/ ios/ web/ linux/ macos/ windows/   runners nativos
 monetária usa `double`, para a soma não acumular erro de arredondamento. A digitação passa por
 `MoneyField`, que formata enquanto o usuário escreve (`1.234,56`) e devolve centavos em `centsOf`.
 
-**Soft delete em tudo.** Toda tabela sincronizável tem `created_at`, `updated_at`, `deleted_at`.
-Apagar marca `deleted_at`; a lixeira restaura (`deleted_at = NULL`) ou expurga de vez (`purgeRow`).
-Isso mantém a linha recuperável **e** sincronizável — um delete precisa virar update na nuvem, senão
-o outro dispositivo recria o registro.
+**Exclusão lógica nas entidades financeiras.** Contas, categorias, lançamentos, regras, orçamentos,
+metas e contribuições usam `deleted_at`; a lixeira restaura (`deleted_at = NULL`) ou expurga.
+Preferências e parcelas de compra não têm `deleted_at`. A exclusão sincronizável precisa chegar à
+nuvem como update, senão outro dispositivo pode recriar o registro.
 
 **Camadas.** Tela → `ref.watch(provider)` → `AppDatabase` (DAO). Nenhum SQL solto dentro de widget,
 e as agregações (saldo, gasto por categoria, série temporal) ficam no `database.dart` — com
@@ -115,8 +158,7 @@ Supabase. Sem rede o app continua funcionando com os dados locais.
 
 ## Como rodar
 
-Pré-requisito: [Flutter](https://docs.flutter.dev/get-started/install) no channel `stable`
-(`flutter --version` deve mostrar 3.47+ / Dart 3.13+).
+Pré-requisito: [Flutter](https://docs.flutter.dev/install) no channel `stable` com Dart 3.13 ou superior.
 
 ```bash
 flutter pub get
@@ -126,7 +168,8 @@ dart run build_runner build --delete-conflicting-outputs
 
 # rodar
 flutter run -d windows     # desktop (requer Visual Studio com o workload de C++)
-flutter run -d chrome      # web (veja o aviso de WASM em "Suporte por plataforma")
+flutter run -d edge        # web no Microsoft Edge (SQLite usa WASM no navegador)
+flutter run -d chrome      # web no Google Chrome
 flutter run -d android     # aparelho ou emulador Android
 ```
 
@@ -195,16 +238,12 @@ flutter analyze                 # lints do flutter_lints
 dart run build_runner build     # regenerar o código do drift
 ```
 
-Cobertura em `test/`:
-
-- **`database_test.dart`** — schema, seed, dinheiro em centavos, soft delete, unicidade da conta
-  padrão e saldo considerando receitas, despesas e transferências.
-- **`accounts_test.dart`** — CRUD de contas na UI, arquivar/reativar, exclusão em cascata.
-- **`credit_cards_test.dart`** — cartões e compras: à vista e em 2/6/12 parcelas, divisão exata do
-  valor, cancelamento devolvendo o limite, parcela paga reduzindo o consumo.
-- **`auth_test.dart`** — login, cadastro e erros com um `FakeAuthService`, restauração de sessão e
-  guards de rota (sem rede).
-- **`widget_test.dart`** — smoke da árvore do app.
+Os 12 arquivos em `test/` cobrem banco e dinheiro, contas, transações, categorias, botões/widgets,
+cartões e parcelas, autenticação/rotas, recorrências/metas, relatórios, dados de demo e smoke das
+telas. A última execução registrada passou com **154 testes**; `flutter analyze` terminou com **50
+itens informativos/depreciação**. Cobertura instrumentada permanece **não medida**. O inventário por
+área está em [`docs/funcionalidades.md`](docs/funcionalidades.md), e a linha de base em
+[`docs/testing/regra-obrigatoria-de-testes.md`](docs/testing/regra-obrigatoria-de-testes.md).
 
 Os testes de banco usam `AppDatabase.forTesting` com executor em memória — nada toca o SQLite real.
 
@@ -212,19 +251,32 @@ Os testes de banco usam `AppDatabase.forTesting` com executor em memória — na
 
 | Plataforma | Estado | Observação |
 |---|---|---|
-| Android | principal | `applicationId` e `namespace` = `com.finamind.finamind`; `minSdk` segue o padrão do Flutter |
-| iOS / macOS | requer Xcode | não é possível compilar a partir do Windows |
-| Windows desktop | funciona | exige o workload *Desktop development with C++* (MSVC, CMake, Windows SDK) no Visual Studio |
-| Web | precisa de ajuste | `web/` ainda não contém `sqlite3.wasm` nem `drift_worker.js`; sem esses arquivos o drift não abre o SQLite no navegador. Gere as duas artes com `sqlite3_wasm_build` (ou copie em `web/`) antes de usar o alvo web. |
+| Android | alvo principal | `applicationId` e `namespace` = `com.finamind.finamind`; executar em aparelho/emulador ainda precisa de validação nesta cópia |
+| iOS / macOS | não validado aqui | requer Xcode; não é possível compilar a partir do Windows |
+| Windows desktop | depende do ambiente | requer *Desktop development with C++* (MSVC, CMake, Windows SDK) no Visual Studio e suporte a symlinks/Developer Mode |
+| Web | build de produção compilado; runtime instável nesta máquina | `sqlite3.wasm` e `drift_worker.js` estão em `web/`; o Edge exibiu o shell uma vez, mas uma recarga ficou carregando. Persistência após reabrir ainda não foi validada. |
 
 ## Roadmap
 
+- [ ] Isolar o modo demo: atualmente carregar/sair do demo apaga dados locais e preferências, sem restauração.
 - [ ] Levar `credit_cards`, `purchases` e `purchase_parcels` para o schema do drift e para o sync.
+- [ ] Adicionar fontes de receita/benefícios, despesas atribuídas à origem, recibos e demo coerente conforme `TAREFAS.md`.
 - [ ] Paginação real na tela de transações — hoje o stream tem teto de 500 linhas e a busca filtra em Dart.
-- [ ] Colocar os artefatos WASM em `web/` para o build web funcionar.
+- [ ] Validar inicialização e persistência Drift/WASM no Edge e Chrome.
 - [ ] Reabrir a trava de PIN ao voltar para o app (hoje só bloqueia na abertura).
 - [ ] Sugerir categoria a partir da descrição já usada (o DAO expõe `recentDescriptions`).
 
+## Documentos do projeto
+
+| Documento | Conteúdo |
+|---|---|
+| [Regras para agentes](AGENTS.md) | fluxo de trabalho, preservação de dados e gates |
+| [Commits e push](docs/git-commits-akita.md) | convenção de commits e verificações antes de publicar |
+| [Arquitetura e orientações](docs/arquitetura-e-orientacoes.md) | desenho atual, avaliação de Flutter e prioridades de evolução |
+| [Funcionalidades e mapa de dados](docs/funcionalidades.md) | telas, rotas, tabelas e estado real das funções |
+| [Estratégia de testes](docs/testing/regra-obrigatoria-de-testes.md) | evidência por camada e linha de base |
+| [Tarefas](TAREFAS.md) | funcionamento observado, bloqueios e próximos passos |
+
 ---
 
-Feito com Flutter. Nenhum dado sai do dispositivo a menos que você configure e conecte o Supabase.
+Feito com Flutter. Os dados são locais por padrão; a sincronização só ocorre quando configurada e iniciada pelo usuário. Exportações podem ser compartilhadas pela ação de exportar.

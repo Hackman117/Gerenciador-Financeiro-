@@ -1,0 +1,82 @@
+# Arquitetura e orientações do FinaMind
+
+Este documento registra a arquitetura observada no código atual e as decisões de evolução. É uma adaptação das regras de engenharia e documentação dos projetos vizinhos, não uma cópia das stacks Android/Tauri deles.
+
+## Produto e direção
+
+- Gerenciador financeiro pessoal com interface em pt-BR.
+- O aplicativo deve funcionar sem conta e sem internet, com dados locais em SQLite.
+- Sincronização/autenticação Supabase é opcional e não deve bloquear o uso offline.
+- Flutter permite compartilhar a interface entre Android, iOS, web e desktop. Isso atende ao objetivo atual sem separar três produtos (frontend web, API e app móvel).
+
+## Arquitetura atual
+
+```text
+Flutter UI (features / ui)
+    ↓ Riverpod providers e estado reativo
+Aplicação e serviços (controllers / services)
+    ↓
+Drift + SQLite local ─── Supabase opcional (auth / sync)
+```
+
+- Flutter/Dart e Material 3 implementam as telas; `go_router` organiza rotas e proteção de sessão.
+- Riverpod injeta o banco e publica streams/futures para as telas.
+- Drift mantém as tabelas e os DAOs; os valores monetários são inteiros em centavos.
+- `report_service.dart`, `sync.dart` e os modelos de cartão separam alguns serviços e contratos.
+- O banco é criado no bootstrap antes de `runApp`; `main()` também aguarda a conta padrão. Uma falha ou demora nesse caminho impede qualquer tela de aparecer, então inicialização é uma fronteira crítica.
+- Nesta máquina, o Edge já renderizou o shell e uma vez o painel; numa recarga seguinte, o shell continuou e o `dashboardProvider` ficou carregando. A causa permanece aberta entre abertura do Drift/WASM e a cadeia de queries/streams do dashboard; não tratar como falha confirmada de `runApp` sem repetir e capturar evidência limpa.
+- `lib/data/database.dart` concentra schema, migrações, consultas, escrita e regras de várias áreas. As tabelas de cartão são criadas por SQL fora das tabelas Drift. Esse é o maior ponto de acoplamento observado e deve ser desmembrado gradualmente, com testes e migrações preservando dados.
+- A camada `features/` é organizada por tela/aba, mas parte da lógica de domínio vive nos DAOs e providers. Antes de criar uma camada `domain` ampla, extrair primeiro regras puras que tenham contrato claro e reutilização real.
+- Web inclui `sqlite3.wasm` e `drift_worker.js`. Build web de release concluiu em 19/12/2026, mas a recarga visual e persistência após reabrir continuam não confiáveis/não medidas.
+
+## Avaliação: Flutter ou separar web/API/mobile?
+
+**Recomendação inicial: manter Flutter e corrigir a base; não reescrever agora.** O app tem 32 arquivos Dart em `lib/`, 12 arquivos de teste e uma execução recente com 154 testes aprovados. É um produto de tamanho pequeno a médio, não um monólito que exija migração de stack. Separar React/web + backend + mobile aumentaria linguagens, deploys, autenticação, contratos de API, custos operacionais e superfícies de falha; isso é especialmente desfavorável para um app local-first.
+
+Reavaliar uma separação só se surgir uma necessidade concreta: vários clientes independentes compartilhando regras, colaboração multiusuário em tempo real, APIs públicas, processamento servidor, requisitos de segurança/compliance que não caibam no cliente ou web como produto principal com limitações persistentes de SQLite WASM. Se essa necessidade surgir, primeiro documentar requisitos, protótipo e custo de migração.
+
+### Android e backend
+
+O mesmo app Flutter pode gerar APK Android; isso não exige um “backend mobile” separado. O armazenamento local Drift/SQLite atende ao uso no aparelho. O projeto já tem Supabase opcional para autenticação/sincronização; iniciar um segundo backend Node.js no Vercel agora duplicaria configuração, API, autenticação, conflitos de sync e operação sem resolver um requisito confirmado. Um serviço rodando no PC exigiria PC ligado, rede/VPN, exposição segura e manutenção. Manter essas opções fora do primeiro marco; medir primeiro se a sincronização Supabase existente é insuficiente.
+
+### Receitas, benefícios e origem dos gastos
+
+- Tratar Bolsa Família como uma **origem/receita registrada por recebimento**; o valor é informado/confirmado no mês. R$ 600 e R$ 690 são exemplos fornecidos pelo usuário, não constantes do app nem promessa de valor oficial.
+- Tratar o cartão de cesta básica CDL como **saldo restrito de benefício** (ex.: crédito de R$ 100), distinto de cartão de crédito com limite, fatura e parcelas. Entradas carregam saldo e compras debitam esse saldo.
+- Para mostrar para onde uma origem de dinheiro foi, uma despesa precisa guardar conta pagadora e origem dos recursos (com divisão opcional entre origens no futuro). Transferências Pix entre contas próprias movimentam saldo sem virar renda ou despesa; a observação/descrição fica ligada à transferência.
+- Não inferir uma origem só pelo nome da conta, nem somar transferências como receita/despesa. Se a pessoa usar um saldo misturado, a tela deve explicar a atribuição manual da origem para os totais não sugerirem uma rastreabilidade bancária que o app não tem.
+- Manter a origem, anexo do recibo e vínculo da transação localmente. Se houver sync, testar política de acesso e exclusão dos anexos separadamente; recibos podem conter dados pessoais.
+
+### Recibo por foto ou texto
+
+- A primeira versão deve permitir lançamento manual e colar/digitar texto do recibo; OCR pode preencher estabelecimento, data, total e itens como sugestão, com revisão obrigatória antes de salvar.
+- Preservar a foto original como anexo local somente quando o usuário escolher anexá-la. OCR não deve confirmar/descontar compra automaticamente; mostrar campos não reconhecidos e erro de leitura de forma clara.
+- Para um fluxo local-first, avaliar OCR no aparelho via plugin nativo Flutter antes de criar serviço Python/Node remoto. Serviço remoto só se a qualidade exigida não for atingível localmente e após definir consentimento, retenção da imagem, autenticação, custo e proteção de dados.
+- Testar separadamente parser de texto, fixture OCR, confirmação/edição, total em centavos, falha/vazio e anexo; OCR real e câmera em dispositivo são integrações a medir no aparelho.
+
+## Melhorias arquiteturais prioritárias
+
+1. Tornar o bootstrap resiliente: mostrar estado de carregamento/erro e não deixar falhas em `initializeDateFormatting`, Drift/WASM ou conta padrão esconderem a interface.
+2. Separar o schema Drift por módulos e extrair DAOs/repositórios por área sem mudar comportamento; manter transações e agregações monetárias testadas.
+3. Trazer tabelas de cartões para o schema Drift e migrações versionadas; testar criação e atualização a partir de banco real da versão anterior.
+4. Separar regras de domínio puras de widgets/DAOs nas áreas em que isso reduz duplicação e possibilita teste determinístico.
+5. Formalizar configuração por plataforma: SQLite web/WASM, compartilhamento/arquivos, PDFs, sincronização e PIN têm comportamentos diferentes e precisam de testes por alvo.
+6. Definir contratos e conflitos do sync. “Last write wins” precisa de testes de concorrência, relógio, exclusão/restauração e dependências entre linhas.
+7. Medir análise, testes e cobertura por plataforma antes de definir gates numéricos; manter testes de widget e adicionar um smoke de inicialização real em web e Android.
+8. Integrar fontes de receita e saldo de benefício sem modelar o cartão CDL como crédito parcelado; preservar trilha de origem em despesas e Pix.
+9. Tratar OCR como preenchimento assistido em cliente local e separar o serviço remoto apenas se a validação demonstrar necessidade.
+
+## Identidade visual
+
+- A paleta atual usa verde `#0E9F6E`, superfícies claras/escuras e cores semânticas de receita, despesa, transferência e alerta (`lib/core/theme/app_theme.dart`).
+- Revisar contraste, escala tipográfica, cores de gráficos e consistência entre tema claro/escuro antes de alterar valores globais.
+- A marca deve funcionar em tamanhos pequenos (favicon, ícone, avatar e cabeçalho) e não depender de texto rasterizado.
+- Registrar a decisão visual e apontar assets no README e no app; não substituir assets de plataforma às cegas.
+
+## Fluxo de implementação
+
+Critério observável → teste de regressão (Red) → menor correção (Green) → análise/testes focados → revisão de diff → atualização de docs. Em migrações, preservar dados é parte do critério. Para UI, afirmar texto/estado visível e interação; para serviços, sucesso, falha e estado após falha; para banco, constraints, transações e migrações.
+
+## Referências de engenharia adaptadas
+
+Foram comparados `AGENTS.md`, `docs/PROJECT_RULES.md`, `docs/testing/regra-obrigatoria-de-testes.md` e `README.md` do SOAA (Tauri/Rust/React), além de `AGENTS.md`, `docs/git-commits-akita.md`, a regra de testes e `README.md` do app de treino (Kotlin/Compose). Foram trazidos para o Flutter: tarefa delimitada, preservar dados, TDD quando o comportamento muda, testes por camada, erros visíveis, documentação viva e revisão do staged diff antes de publicar. A regra de 100% de cobertura do SOAA e os gates Gradle/Kotlin do treino não são transferidos: este app ainda precisa medir sua linha de base por cobertura.
