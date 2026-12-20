@@ -119,7 +119,7 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 - `DemoData.load` prepara cerca de 2 anos de movimentações e dados para contas, gráficos, orçamento, metas, recorrências, compras e categorias.
 - Testes existentes verificam séries semanais/mensais/anuais com receitas e despesas, idempotência, saldos positivos e presença de 2 cartões de crédito + compras parceladas.
 - Um teste de widgets percorre dashboard, transações, orçamentos, metas, recorrências, cartões e categorias personalizadas.
-- Dados demo são independentes de contas conectadas e ficam locais. `DemoData.load` inclui recebimentos fictícios de Bolsa Família, CDL, salário e freelance agrupados em fontes nomeadas, alocações explícitas nas despesas, saldo CDL remanescente, dois cartões ativos + um arquivado, transferências descritas como Pix e registros para relatórios. Testes verificam totais por fonte, atribuídos e sem origem. Falta uma imagem fictícia de recibo no seed demo, além de integração Supabase real e validação em sessão limpa do navegador.
+- Dados demo são independentes de contas conectadas e ficam locais. `DemoData.load` inclui recebimentos fictícios de Bolsa Família, CDL, salário e freelance agrupados em fontes nomeadas, alocações explícitas nas despesas, saldo CDL remanescente, dois cartões ativos + um arquivado, transferências descritas como Pix e registros para relatórios. Testes verificam totais por fonte, atribuídos e sem origem. O CTA e a carga a partir de perfil vazio passaram no widget test focado, e a primeira abertura foi vista em BrowserContext Web limpo. Falta uma imagem fictícia de recibo no seed demo e validação Supabase real.
 
 ### Decisão provisória de backend
 

@@ -20,6 +20,10 @@ Quatro pedidos concorrentes feitos com `fetch` retornaram HTTP 200:
 | `/sqlite3.wasm` | 748.686 |
 | `/drift_worker.js` | 373.629 |
 
+## Teste focado da demonstração
+
+`E:\dev\flutter\bin\flutter.bat test --no-pub test/screens_smoke_test.dart --plain-name "telas vazias oferecem carregar dados de exemplo"` passou com **1 teste e 0 falhas**. O caso toca o CTA, confirma a carga do perfil separado e verifica que os lançamentos fictícios aparecem. O Drift imprimiu o aviso conhecido de múltiplas instâncias `AppDatabase` no executor de teste; isso não falhou o caso.
+
 ## Limites desta evidência
 
 Isso valida somente o build release local em Edge isolado. Não valida `flutter run`/debug, a sessão pessoal do Edge, Android, câmera/galeria nem sincronização Supabase. O servidor Dart antigo em `127.0.0.1:8767` continuou sem responder dentro de 4 s; sua causa não foi identificada.
