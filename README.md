@@ -54,6 +54,8 @@ O FinaMind reúne o acompanhamento financeiro em um único lugar:
 <details>
 <summary>Ver cartões e transações</summary>
 
+![Primeira abertura: o perfil vazio oferece carregar dados fictícios](docs/screenshots/first-run-demo-entry.png)
+
 ![Cartões de crédito no modo demonstração](docs/screenshots/cartoes-demo.png)
 
 ![Lista de transações no modo demonstração](docs/screenshots/transacoes-demo.png)
