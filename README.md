@@ -113,7 +113,7 @@ autenticação (`/entrar`, `/conta`) e criação rápida por FAB (`/nova-transac
 > sair do demo grava o retorno ao perfil real e mantém os exemplos guardados.
 > Em despesas, é possível atribuir partes exatas a
 > recebimentos registrados; essa atribuição é manual e não é inferida da conta pagadora. Relatórios
-> mostram gastos por recebimento e gastos sem origem. Fontes de renda nomeadas agrupam vários recebimentos no relatório. Texto e foto de recibo são opcionais: os campos sugeridos permanecem revisáveis, e a foto fica no banco local, sem sincronização. OCR segue no roadmap.
+> mostram gastos por recebimento e gastos sem origem. Fontes de renda nomeadas agrupam vários recebimentos no relatório. Texto e foto de recibo são opcionais: no Android, OCR local pode sugerir comércio, data e valor para revisão. A foto permanece no banco local e não é sincronizada. OCR não salva a transação automaticamente e ainda precisa de validação em aparelho Android real.
 
 ## Stack
 
@@ -269,9 +269,9 @@ flutter analyze                 # lints do flutter_lints
 dart run build_runner build     # regenerar o código do drift
 ```
 
-Os 23 arquivos em `test/` cobrem banco e dinheiro, contas, transações, lista de compras, categorias, botões/widgets,
+Os testes em `test/` cobrem banco e dinheiro, contas, transações, lista de compras, categorias, botões/widgets,
 cartões e parcelas, autenticação/rotas, recorrências/metas, relatórios, dados de demo e smoke das
-telas. A execução completa mais recente passou com **217 testes e 0 falhas** (`flutter test --no-pub --reporter compact`, 20/12/2026). `flutter analyze --no-pub --no-fatal-infos` concluiu sem erros de compilação e listou 61 informações/depreciações. A linha de base estrutural medida anteriormente foi **52,54%** (não mede qualidade das regras). O inventário por
+telas. A última execução completa registrada antes do OCR passou com **217 testes e 0 falhas** (`flutter test --no-pub --reporter compact`, 20/12/2026). Após adicionar OCR, os quatro testes do serviço e o teste widget focado passaram; a suíte completa não foi repetida porque parou no primeiro caso de shell até o timeout local. `flutter analyze --no-pub` examinou o projeto sem erros de compilação e listou 61 informações/depreciações. A linha de base estrutural medida anteriormente foi **52,54%** (não mede qualidade das regras). O inventário por
 área está em [`docs/funcionalidades.md`](docs/funcionalidades.md), e a linha de base em
 [`docs/testing/regra-obrigatoria-de-testes.md`](docs/testing/regra-obrigatoria-de-testes.md).
 
@@ -284,14 +284,15 @@ Os testes de banco usam `AppDatabase.forTesting` com executor em memória — na
 | Android | alvo principal | `applicationId` e `namespace` = `com.finamind.finamind`; executar em aparelho/emulador ainda precisa de validação nesta cópia |
 | iOS / macOS | não validado aqui | requer Xcode; não é possível compilar a partir do Windows |
 | Windows desktop | depende do ambiente | requer *Desktop development with C++* (MSVC, CMake, Windows SDK) no Visual Studio e suporte a symlinks/Developer Mode |
-| Web | build de produção compilado; runtime instável nesta máquina | `sqlite3.wasm` e `drift_worker.js` estão em `web/`; o Edge exibiu o shell uma vez, mas uma recarga ficou carregando. Persistência após reabrir ainda não foi validada. |
+| Web | build de produção compilado; runtime instável nesta máquina | `sqlite3.wasm` e `drift_worker.js` estão em `web/`; o Edge exibiu o shell uma vez, mas uma recarga ficou carregando. Persistência após reabrir ainda não foi validada. OCR não é habilitado na Web. |
+| OCR Android | implementação local, não validada em aparelho | Tesseract com modelo português incluído no app; sugere campos para revisão e não grava transações sozinho. |
 
 ## Roadmap
 
 - [x] Isolar o modo demo em banco separado; carregar e sair preservam o perfil real (coberto por testes).
 - [x] Declarar `credit_cards`, `purchases` e `purchase_parcels` como tabelas Drift tipadas na versão 9; a substituição gradual de queries SQL e a validação de bancos históricos seguem pendentes.
 - [x] Atribuir despesas a recebimentos no editor, carregar exemplos no demo e mostrar gastos por recebimento/sem origem em relatório e PDF; ver testes focados em `TAREFAS.md`.
-- [x] Adicionar entidade de fonte nomeada para consolidar recebimentos e gastos atribuídos; foto local de recibo está implementada, enquanto OCR e validação das migrações no Supabase real continuam no roadmap.
+- [x] Adicionar entidade de fonte nomeada para consolidar recebimentos e gastos atribuídos; anexar foto local e sugerir campos por OCR local Android. Validação em aparelho e migrações no Supabase real seguem pendentes.
 - [ ] Paginação real na tela de transações — hoje o stream tem teto de 500 linhas e a busca filtra em Dart.
 - [ ] Validar inicialização e persistência Drift/WASM no Edge e Chrome em sessão limpa e após recarga.
 - [ ] Reabrir a trava de PIN ao voltar para o app (hoje só bloqueia na abertura).

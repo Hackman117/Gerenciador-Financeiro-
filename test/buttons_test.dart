@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:finamind/data/database.dart';
 import 'package:finamind/data/providers.dart';
 import 'package:finamind/data/receipt_image_picker.dart';
+import 'package:finamind/data/receipt_ocr.dart';
 import 'package:finamind/features/dashboard/dashboard_screen.dart';
 import 'package:finamind/features/editors/transaction_editor.dart';
 import 'package:finamind/features/shell/app_shell.dart';
@@ -33,10 +34,12 @@ void main() {
   late AppDatabase db;
   late ProviderContainer container;
   late _FakeReceiptImagePicker receiptPicker;
+  late _FakeReceiptOcrService receiptOcr;
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     receiptPicker = _FakeReceiptImagePicker();
+    receiptOcr = _FakeReceiptOcrService();
     db =
         await binding.runAsync(
           () async => AppDatabase.forTesting(NativeDatabase.memory()),
@@ -46,6 +49,8 @@ void main() {
       overrides: [
         databaseProvider.overrideWithValue(db),
         receiptImagePickerProvider.overrideWithValue(receiptPicker),
+        receiptOcrServiceProvider.overrideWithValue(receiptOcr),
+        receiptOcrSupportedProvider.overrideWith((ref) => receiptOcr.supported),
       ],
     );
     addTearDown(() async {
@@ -478,6 +483,61 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testBtn('OCR da foto sugere campos e exige revisão antes de salvar', (
+    tester,
+  ) async {
+    await seedBasics();
+    final transactionsBeforeOcr = await tester.runAsync(
+      () => db.watchTransactions(type: kExpense).first,
+    );
+    receiptOcr.supported = true;
+    receiptOcr.text = 'MERCADO DO BAIRRO\n20/12/2026\nTOTAL R\$ 31,90';
+    await pumpRouted(
+      tester,
+      const TransactionEditorScreen(initialType: 'despesa'),
+    );
+
+    await tester.tap(find.text('Anexar foto do recibo'));
+    await flushAsync(tester);
+    await tester.tap(find.text('Escolher foto'));
+    await flushAsync(tester);
+    await tester.tap(find.text('Ler texto da foto'));
+    await flushAsync(tester);
+
+    expect(find.text('Texto do recibo'), findsNWidgets(2));
+    final reviewedText = tester.widget<TextField>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.labelText == 'Texto do recibo',
+      ),
+    );
+    expect(reviewedText.controller!.text, receiptOcr.text);
+    await tester.tap(find.text('Preencher campos'));
+    await flushAsync(tester);
+
+    final description = tester.widget<TextField>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.labelText == 'Descrição',
+      ),
+    );
+    final amount = tester.widget<TextField>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.labelText == 'Valor',
+      ),
+    );
+    expect(description.controller!.text, 'MERCADO DO BAIRRO');
+    expect(amount.controller!.text, '31,90');
+    final savedTransactions = await tester.runAsync(
+      () => db.watchTransactions(type: kExpense).first,
+    );
+    expect(savedTransactions, hasLength(transactionsBeforeOcr!.length));
+    expect(receiptOcr.receivedBytes, receiptPicker.image.bytes);
+    expect(tester.takeException(), isNull);
+  });
+
   testBtn('atalho Nova meta troca para a aba Metas', (tester) async {
     await seedBasics();
     await pumpRouted(tester, const AppShell());
@@ -515,5 +575,19 @@ class _FakeReceiptImagePicker implements ReceiptImagePicker {
   Future<PickedReceiptImage?> pick(ReceiptImageSource source) async {
     if (error case final error?) throw error;
     return image;
+  }
+}
+
+class _FakeReceiptOcrService implements ReceiptOcrService {
+  bool supported = false;
+  Object? error;
+  String text = '';
+  Uint8List? receivedBytes;
+
+  @override
+  Future<String> recognize(Uint8List imageBytes) async {
+    receivedBytes = imageBytes;
+    if (error case final error?) throw error;
+    return text;
   }
 }

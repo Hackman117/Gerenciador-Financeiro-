@@ -76,11 +76,11 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 
 - [x] Definir contrato textual: texto colado/manual sugere comércio, data e total revisáveis, funciona no web sem OCR nativo e só é salvo nas observações com escolha explícita.
 - [x] Definir contrato de OCR como texto preliminar que preenche comércio, data e total revisáveis; só a ação explícita de salvar registra a despesa.
-- [x] Revisar opções OCR open source: `google_mlkit_text_recognition` só declara Android/iOS; `tesseract_ocr` 0.6.0 tem BSD-3-Clause e lista Android/iOS/Linux/macOS/Web, mas exige assets `.traineddata` e carrega Tesseract.js via CDN por padrão na Web. Nenhum pacote foi adotado antes de medir modelo/qualidade pt-BR e resolver carga local web; ver `docs/pesquisa-open-source.md`.
+- [x] Revisar opções OCR open source e registrar a adoção restrita ao Android: `tesseract_ocr` 0.6.0 (BSD-3-Clause) e modelo português `por.traineddata` (Apache-2.0); ver `docs/pesquisa-open-source.md` e avisos em `docs/licenses/`.
 - [x] Aceitar texto colado/digitado no editor de despesa e sugerir comércio/data/valor editáveis; texto bruto só vai às observações se a pessoa marcar a opção e recebe aviso sobre sync.
 - [x] Anexar foto opcional local à despesa sem sincronizá-la por padrão; uma imagem até 8 MB é salva no SQLite junto da transação, exibida ao editar e pode ser removida. Testes cobrem gravação/substituição/remoção, validação e editor; seleção real de câmera/galeria ainda requer aparelho.
-- [ ] Avaliar OCR local no dispositivo como sugestão de estabelecimento, data, total e itens; sempre exigir revisão/confirmar antes de gravar.
-- [ ] Testar fixtures de OCR, duplicidade, recuperação da seleção quando Android encerra a atividade e fluxo completo em aparelho. Parser, campos revisáveis, persistência de imagem, imagem ausente, limite e falha de picker têm testes locais.
+- [x] Integrar OCR local no Android como sugestão de estabelecimento, data e total; exige revisão e ação explícita para gravar. Extração de itens ainda não está implementada.
+- [x] Cobrir serviço OCR com bytes locais, limpeza de arquivo temporário em sucesso/falha, plataforma disponível e imagem vazia; widget confirma sugestões sem gravar a transação. Ainda faltam fixtures de reconhecimento real, duplicidade e recuperação da seleção após encerramento da atividade Android.
 - [ ] Validar câmera/galeria e OCR real em aparelho; decidir sobre backend OCR só após medir a qualidade local e documentar privacidade/custo.
 
 ### P1 — demonstração que prove o produto
@@ -149,5 +149,14 @@ Verificação anterior em 20/12/2026: `flutter test --no-pub --reporter compact`
 - [ ] Confirmar câmera/galeria e recuperação do picker num Android físico/emulador; ausência de alvo local deve ficar registrada como bloqueio ambiental.
 - [ ] Aplicar as migrações de alocação, fontes e lista a projeto Supabase de teste e executar isolamento entre usuários, reconexão e sessões expiradas.
 - [x] Declarar cartões/compras/parcelas como tabelas Drift tipadas na versão 9, preservando timestamps. [ ] Migrar gradualmente as queries para Drift e ampliar validação de bancos históricos.
-- [ ] Avaliar OCR nativo com evidência de licença/manutenção/segurança e validar em aparelho; o parser atual só trata texto digitado/colado.
+- [ ] Validar OCR nativo implementado com evidência de licença/manutenção/segurança em aparelho; o serviço e a sugestão revisável já têm testes locais, falta medir reconhecimento real.
 - [ ] Inspecionar Web/WASM em sessão limpa, recarga e persistência e anexar capturas reais ao README quando o navegador estiver disponível.
+
+### Validação OCR local (20/12/2026)
+
+- [x] OCR Android implementado com Tesseract e modelo português empacotado; fotos são processadas em arquivo temporário local, removido em sucesso ou erro. Web/desktop preservam o caminho manual.
+- [x] `flutter test --no-pub --reporter compact test/receipt_ocr_test.dart`: **4 testes passaram**. O teste de widget `OCR da foto sugere campos e exige revisão antes de salvar` também passou isoladamente, confirmou sugestões editáveis e que nenhuma transação é gravada automaticamente.
+- [x] `flutter build web --release --no-pub --output E:\temp\finamind-ocr-web-build`: concluído em **511,4 s**, inclusive dry run WASM. Não valida o runtime em navegador.
+- [x] `flutter analyze --no-pub`: sem erros de compilação; **61 informações/depreciações** mantidas, incluindo avisos preexistentes do Flutter 3.50.3. O comando retorna código 1 por itens informativos.
+- [ ] A suíte completa não foi repetida nesta etapa: a execução local da suíte de widgets ficou parada no primeiro caso do `AppShell` até o timeout de 120 s; foi interrompida. O teste focado de OCR passou. A suíte completa anterior (217 testes) permanece como resultado anterior à integração OCR.
+- [ ] Medir OCR com recibos de exemplo em aparelho Android, confirmar qualidade de comércio/data/total, atividade encerrada e seleção real de câmera/galeria. O build Android continua sujeito ao aceite local dos termos do NDK.

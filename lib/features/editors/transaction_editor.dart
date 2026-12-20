@@ -9,6 +9,7 @@ import '../../core/utils.dart';
 import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../data/receipt_image_picker.dart';
+import '../../data/receipt_ocr.dart';
 import '../../data/receipt_text_parser.dart';
 import '../../ui/common.dart';
 
@@ -36,6 +37,7 @@ class _TransactionEditorScreenState
   Uint8List? _receiptImageBytes;
   String _receiptMimeType = 'image/*';
   bool _receiptImageChanged = false;
+  bool _readingReceipt = false;
 
   late String _typeKey;
   String? _accountId;
@@ -225,9 +227,13 @@ class _TransactionEditorScreenState
   }
 
   Future<void> _importReceiptText() async {
+    await _reviewReceiptText();
+  }
+
+  Future<void> _reviewReceiptText({String initialText = ''}) async {
     final result = await showDialog<({String text, bool saveRawText})>(
       context: context,
-      builder: (dialogContext) => const _ReceiptTextDialog(),
+      builder: (dialogContext) => _ReceiptTextDialog(initialText: initialText),
     );
     if (result == null || !mounted) return;
     final rawText = result.text.trim();
@@ -260,6 +266,37 @@ class _TransactionEditorScreenState
       context,
       'Sugestões preenchidas. Confira e ajuste os campos antes de adicionar.',
     );
+  }
+
+  Future<void> _readReceiptPhoto() async {
+    final imageBytes = _receiptImageBytes;
+    if (imageBytes == null || _readingReceipt) return;
+    setState(() => _readingReceipt = true);
+    try {
+      final rawText = await ref
+          .read(receiptOcrServiceProvider)
+          .recognize(imageBytes);
+      if (!mounted) return;
+      if (rawText.trim().isEmpty) {
+        showAppSnack(
+          context,
+          'Não consegui ler o recibo. Confira a foto ou preencha os campos manualmente.',
+          error: true,
+        );
+        return;
+      }
+      await _reviewReceiptText(initialText: rawText);
+    } catch (_) {
+      if (mounted) {
+        showAppSnack(
+          context,
+          'Não foi possível ler a foto neste aparelho. Você ainda pode preencher os campos ou importar o texto manualmente.',
+          error: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _readingReceipt = false);
+    }
   }
 
   Future<void> _pickReceiptImage() async {
@@ -427,6 +464,7 @@ class _TransactionEditorScreenState
 
   @override
   Widget build(BuildContext context) {
+    final canReadReceiptPhoto = ref.watch(receiptOcrSupportedProvider);
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
     final categories =
         ref.watch(categoriesProvider).value ?? const <Category>[];
@@ -536,6 +574,24 @@ class _TransactionEditorScreenState
                     ),
                   ),
                 ),
+                if (canReadReceiptPhoto)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _readingReceipt ? null : _readReceiptPhoto,
+                      icon: _readingReceipt
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.document_scanner_outlined),
+                      label: Text(
+                        _readingReceipt
+                            ? 'Lendo recibo...'
+                            : 'Ler texto da foto',
+                      ),
+                    ),
+                  ),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
@@ -776,14 +832,16 @@ class _TransactionEditorScreenState
 }
 
 class _ReceiptTextDialog extends StatefulWidget {
-  const _ReceiptTextDialog();
+  const _ReceiptTextDialog({this.initialText = ''});
+
+  final String initialText;
 
   @override
   State<_ReceiptTextDialog> createState() => _ReceiptTextDialogState();
 }
 
 class _ReceiptTextDialogState extends State<_ReceiptTextDialog> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.initialText);
   bool _saveRawText = false;
 
   @override

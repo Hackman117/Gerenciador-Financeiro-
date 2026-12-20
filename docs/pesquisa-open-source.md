@@ -281,9 +281,13 @@ A lista fica offline no SQLite e pode sincronizar quando o Supabase estiver conf
 
 Adicionar `goal_type` com valores `savings` (padrão) e `purchase`, migração local v7→v8 e migração Supabase aditiva. A tela sinaliza metas de compra e permite somar aportes; a realização da compra e o lançamento financeiro continuam ações separadas.
 
-## OCR de recibos: avaliação de pacote, sem adoção
+## OCR de recibos: Tesseract local no Android
 
-Consultado em 20/12/2026: [`tesseract_ocr` 0.6.0](https://pub.dev/packages/tesseract_ocr) declara licença BSD-3-Clause e suporte Android/iOS/Linux/macOS/Web; exige incluir os arquivos `.traineddata`, e a documentação informa que o motor web carrega Tesseract.js de CDN por padrão. [`google_mlkit_text_recognition` 1.0.3](https://pub.dev/packages/google_mlkit_text_recognition) declara suporte Android/iOS e não dá suporte a Web. A opção Tesseract é multiplataforma, mas os modelos aumentam o bundle e a rota web padrão requer rede externa. Não foi adicionada dependência: primeiro falta medir qualidade com recibos pt-BR e decidir modelo/licença/tamanho e hospedagem local do JS. O texto manual continua disponível.
+Consulta de 20/12/2026: [`tesseract_ocr` 0.6.0](https://pub.dev/packages/tesseract_ocr/versions/0.6.0) declara BSD-3-Clause, oferece API Dart e possui testes no pacote; no Android usa Tesseract4Android 4.8.0 (Apache-2.0). A versão inspecionada inclui ajustes recentes de ciclo de vida Android e fila limitada. O modelo `por.traineddata` veio do projeto oficial [`tessdata_fast`](https://github.com/tesseract-ocr/tessdata_fast), Apache-2.0, arquivo de 1.982.756 bytes, SHA-256 `C4932B937207A9514B7514D518B931A99938C02A28A5A5A553F8599ED58B7DEB`. Os avisos estão em `docs/licenses/`.
+
+Também foi considerada [`google_mlkit_text_recognition`](https://pub.dev/packages/google_mlkit_text_recognition), que declara Android/iOS mas não Web. A API ML Kit é atraente para OCR móvel, porém o pacote só entrega reconhecimento latino; não demonstra adequação superior a recibos portugueses, e incluir outro motor nativo aumentaria integração e superfície de plataforma. Decisão: adaptar Tesseract ao contrato já local-first, habilitado apenas no Android nativo. A seleção da foto continua explícita, os bytes são escritos num arquivo temporário local e removidos em `finally`; o texto serve de sugestão editável e nunca cria uma despesa automaticamente. Web/desktop continuam no fluxo de texto manual; não se usa o caminho Tesseract.js que buscaria CDN.
+
+Testes locais cobrem disponibilidade Android, bytes encaminhados, limpeza em sucesso/falha e entrada vazia; um teste de widget verifica campos sugeridos e ausência de gravação automática. Ainda falta avaliar qualidade em imagens reais/fixas e validar atividade encerrada, câmera e galeria em Android físico. O modelo acrescenta aproximadamente 1,9 MB ao bundle Android.
 
 ## Schema Drift tipado para cartões e compras parceladas
 
