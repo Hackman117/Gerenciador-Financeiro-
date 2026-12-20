@@ -19,8 +19,59 @@ void main() {
     return rows.map((r) => r.read<String>('name')).toSet();
   }
 
-  test('schemaVersion = 3 (migração definida)', () {
-    expect(db.schemaVersion, 3);
+  test('schemaVersion = 6 (migração definida)', () {
+    expect(db.schemaVersion, 6);
+  });
+
+  test('migra o banco v3 até v6 e preserva as transações existentes', () async {
+    final oldDatabase = AppDatabase.forTesting(
+      NativeDatabase.memory(
+        setup: (raw) {
+          raw.execute('PRAGMA user_version = 3');
+          raw.execute('''CREATE TABLE accounts (
+            id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL,
+            icon TEXT NOT NULL DEFAULT 'wallet', color INTEGER NOT NULL DEFAULT 0,
+            initial_balance INTEGER NOT NULL DEFAULT 0,
+            include_in_total INTEGER NOT NULL DEFAULT 1,
+            is_default INTEGER NOT NULL DEFAULT 0, archived INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER
+          )''');
+          raw.execute('''CREATE TABLE transactions (
+            id TEXT PRIMARY KEY, account_id TEXT NOT NULL, to_account_id TEXT,
+            category_id TEXT, type TEXT NOT NULL, amount INTEGER NOT NULL,
+            description TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
+            date INTEGER NOT NULL, recurring_id TEXT, subcategory_id TEXT,
+            status TEXT NOT NULL DEFAULT 'posted', created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL, deleted_at INTEGER
+          )''');
+          raw.execute(
+            "INSERT INTO accounts (id, name, type, created_at, updated_at) VALUES ('a', 'Carteira', 'cash', 0, 0)",
+          );
+          raw.execute(
+            "INSERT INTO transactions (id, account_id, type, amount, date, description, created_at, updated_at) VALUES ('antes-v5', 'a', 'expense', 1234, 1797724800, 'Compra antes da migração', 1797724800, 1797724800)",
+          );
+        },
+      ),
+    );
+    addTearDown(oldDatabase.close);
+
+    final migrated = await oldDatabase
+        .customSelect('PRAGMA user_version')
+        .getSingle();
+    final tx = await (oldDatabase.select(
+      oldDatabase.transactions,
+    )..where((row) => row.id.equals('antes-v5'))).getSingle();
+    final allocationTable = await oldDatabase
+        .customSelect(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('funding_allocations', 'income_sources', 'receipt_attachments')",
+        )
+        .get();
+
+    expect(migrated.read<int>('user_version'), 6);
+    expect(tx.amount, 1234);
+    expect(tx.description, 'Compra antes da migração');
+    expect(allocationTable, hasLength(3));
+    expect(tx.incomeSourceId, isNull);
   });
 
   test('todas as tabelas base existem com as colunas corretas', () async {
@@ -38,6 +89,9 @@ void main() {
         'categories',
         'subcategories',
         'transactions',
+        'receipt_attachments',
+        'funding_allocations',
+        'income_sources',
         'recurring_rules',
         'budgets',
         'goals',
@@ -48,8 +102,18 @@ void main() {
 
     // usuário
     var cols = await columnsOf('users');
-    expect(cols,
-        containsAll(['id', 'name', 'email', 'status', 'created_at', 'updated_at', 'deleted_at']));
+    expect(
+      cols,
+      containsAll([
+        'id',
+        'name',
+        'email',
+        'status',
+        'created_at',
+        'updated_at',
+        'deleted_at',
+      ]),
+    );
 
     // conta — valores monetários em centavos (INTEGER)
     cols = await columnsOf('accounts');
@@ -70,7 +134,18 @@ void main() {
 
     // categoria — com status
     cols = await columnsOf('categories');
-    expect(cols, containsAll(['id', 'name', 'type', 'status', 'created_at', 'updated_at', 'deleted_at']));
+    expect(
+      cols,
+      containsAll([
+        'id',
+        'name',
+        'type',
+        'status',
+        'created_at',
+        'updated_at',
+        'deleted_at',
+      ]),
+    );
 
     // subcategoria — FK category_id
     cols = await columnsOf('subcategories');
@@ -103,10 +178,31 @@ void main() {
         'amount',
         'date',
         'status',
+        'income_source_id',
         'created_at',
         'updated_at',
         'deleted_at',
       ]),
+    );
+
+    cols = await columnsOf('funding_allocations');
+    expect(
+      cols,
+      containsAll([
+        'id',
+        'expense_transaction_id',
+        'income_transaction_id',
+        'amount',
+        'created_at',
+        'updated_at',
+        'deleted_at',
+      ]),
+    );
+
+    cols = await columnsOf('income_sources');
+    expect(
+      cols,
+      containsAll(['id', 'name', 'created_at', 'updated_at', 'deleted_at']),
     );
   });
 
@@ -118,7 +214,10 @@ void main() {
   });
 
   test('usuário: id, nome, status e timestamps automáticos; email único', () async {
-    await db.upsertUser(UsersCompanion.insert(id: 'u1', name: 'Ana'), id: 'u1');
+    await db.upsertUser(
+      UsersCompanion.insert(id: 'u1', name: 'Ana'),
+      id: 'u1',
+    );
     final user = await db.userById('u1');
     expect(user, isNotNull);
     expect(user!.name, 'Ana');
@@ -129,7 +228,11 @@ void main() {
     // atualização avança updated_at (timestamps têm precisão de 1 s no SQLite)
     await Future<void>.delayed(const Duration(milliseconds: 1100));
     await db.upsertUser(
-      UsersCompanion.insert(id: 'u1', name: 'Ana Souza', email: Value('ana@x.com')),
+      UsersCompanion.insert(
+        id: 'u1',
+        name: 'Ana Souza',
+        email: Value('ana@x.com'),
+      ),
       id: 'u1',
     );
     final updated = await db.userById('u1');
@@ -138,7 +241,14 @@ void main() {
 
     // email duplicado é rejeitado (chave única)
     await expectLater(
-      db.upsertUser(UsersCompanion.insert(id: 'u2', name: 'Outra', email: Value('ana@x.com')), id: 'u2'),
+      db.upsertUser(
+        UsersCompanion.insert(
+          id: 'u2',
+          name: 'Outra',
+          email: Value('ana@x.com'),
+        ),
+        id: 'u2',
+      ),
       throwsA(anything),
     );
   });
@@ -153,7 +263,9 @@ void main() {
       ),
       id: 'a1',
     );
-    final a1 = await (db.select(db.accounts)..where((t) => t.id.equals('a1'))).getSingle();
+    final a1 = await (db.select(
+      db.accounts,
+    )..where((t) => t.id.equals('a1'))).getSingle();
     expect(a1.initialBalance, 1234); // R$ 12,34 em centavos
     expect(a1.archived, isFalse);
 
@@ -172,7 +284,9 @@ void main() {
 
     // desativar
     await db.setAccountArchived('a1', archived: true);
-    final after = await (db.select(db.accounts)..where((t) => t.id.equals('a1'))).getSingle();
+    final after = await (db.select(
+      db.accounts,
+    )..where((t) => t.id.equals('a1'))).getSingle();
     expect(after.archived, isTrue);
   });
 
@@ -198,7 +312,9 @@ void main() {
       ),
       id: 'a1',
     );
-    final edited = await (db.select(db.accounts)..where((t) => t.id.equals('a1'))).getSingle();
+    final edited = await (db.select(
+      db.accounts,
+    )..where((t) => t.id.equals('a1'))).getSingle();
     expect(edited.name, 'Nubank PJ');
     expect(edited.type, 'digital');
     expect(edited.initialBalance, 5000);
@@ -207,47 +323,76 @@ void main() {
 
     // reativar
     await db.setAccountArchived('a1', archived: false);
-    final active = await (db.select(db.accounts)..where((t) => t.id.equals('a1'))).getSingle();
+    final active = await (db.select(
+      db.accounts,
+    )..where((t) => t.id.equals('a1'))).getSingle();
     expect(active.archived, isFalse);
   });
 
-  test('conta: listar ativas exclui arquivadas e excluídas (soft delete)', () async {
-    await db.upsertAccount(
-      AccountsCompanion.insert(id: 'c1', name: 'Carteira', type: const Value('cash'), isDefault: const Value(true)),
-      id: 'c1',
-    );
-    await db.upsertAccount(
-      AccountsCompanion.insert(id: 'n1', name: 'Nubank', type: const Value('checking')),
-      id: 'n1',
-    );
-    await db.upsertAccount(
-      AccountsCompanion.insert(id: 'p1', name: 'Poupança', type: const Value('savings')),
-      id: 'p1',
-    );
-    await db.setAccountArchived('p1', archived: true);
-    await db.softDelete('accounts', 'n1');
+  test(
+    'conta: listar ativas exclui arquivadas e excluídas (soft delete)',
+    () async {
+      await db.upsertAccount(
+        AccountsCompanion.insert(
+          id: 'c1',
+          name: 'Carteira',
+          type: const Value('cash'),
+          isDefault: const Value(true),
+        ),
+        id: 'c1',
+      );
+      await db.upsertAccount(
+        AccountsCompanion.insert(
+          id: 'n1',
+          name: 'Nubank',
+          type: const Value('checking'),
+        ),
+        id: 'n1',
+      );
+      await db.upsertAccount(
+        AccountsCompanion.insert(
+          id: 'p1',
+          name: 'Poupança',
+          type: const Value('savings'),
+        ),
+        id: 'p1',
+      );
+      await db.setAccountArchived('p1', archived: true);
+      await db.softDelete('accounts', 'n1');
 
-    expect((await db.getAccounts()).map((a) => a.id), ['c1']);
+      expect((await db.getAccounts()).map((a) => a.id), ['c1']);
 
-    final withArchived = await db.watchAccounts(includeArchived: true).first;
-    expect(withArchived.map((a) => a.id).toSet(), {'c1', 'p1'});
+      final withArchived = await db.watchAccounts(includeArchived: true).first;
+      expect(withArchived.map((a) => a.id).toSet(), {'c1', 'p1'});
 
-    final watchActive = await db.watchAccounts().first;
-    expect(watchActive.map((a) => a.id).toSet(), {'c1'});
-  });
+      final watchActive = await db.watchAccounts().first;
+      expect(watchActive.map((a) => a.id).toSet(), {'c1'});
+    },
+  );
 
   test('conta: definir padrão mantém apenas uma conta padrão', () async {
     await db.upsertAccount(
-      AccountsCompanion.insert(id: 'c1', name: 'Carteira', type: const Value('cash'), isDefault: const Value(true)),
+      AccountsCompanion.insert(
+        id: 'c1',
+        name: 'Carteira',
+        type: const Value('cash'),
+        isDefault: const Value(true),
+      ),
       id: 'c1',
     );
     await db.upsertAccount(
-      AccountsCompanion.insert(id: 'n1', name: 'Nubank', type: const Value('checking')),
+      AccountsCompanion.insert(
+        id: 'n1',
+        name: 'Nubank',
+        type: const Value('checking'),
+      ),
       id: 'n1',
     );
 
     await db.setDefaultAccount('n1');
-    final all = await (db.select(db.accounts)..where((t) => t.deletedAt.isNull())).get();
+    final all = await (db.select(
+      db.accounts,
+    )..where((t) => t.deletedAt.isNull())).get();
     final defaults = all.where((a) => a.isDefault).toList();
     expect(defaults, hasLength(1));
     expect(defaults.single.id, 'n1');
@@ -260,11 +405,21 @@ void main() {
 
   test('conta: saldo atual considera receitas, despesas, transferências e filtro de data', () async {
     await db.upsertAccount(
-      AccountsCompanion.insert(id: 'a1', name: 'Corrente', type: const Value('checking'), initialBalance: const Value(1000)),
+      AccountsCompanion.insert(
+        id: 'a1',
+        name: 'Corrente',
+        type: const Value('checking'),
+        initialBalance: const Value(1000),
+      ),
       id: 'a1',
     );
     await db.upsertAccount(
-      AccountsCompanion.insert(id: 'a2', name: 'Carteira', type: const Value('cash'), initialBalance: const Value(2000)),
+      AccountsCompanion.insert(
+        id: 'a2',
+        name: 'Carteira',
+        type: const Value('cash'),
+        initialBalance: const Value(2000),
+      ),
       id: 'a2',
     );
 
@@ -273,14 +428,46 @@ void main() {
     final d3 = DateTime(2026, 10, 3);
     final d4 = DateTime(2026, 10, 4);
 
-    await db.upsertTransaction(TransactionsCompanion.insert(id: 't1', accountId: 'a1', type: kIncome, amount: 5000, date: d1), id: 't1');
-    await db.upsertTransaction(TransactionsCompanion.insert(id: 't2', accountId: 'a1', type: kExpense, amount: 1200, date: d2), id: 't2');
     await db.upsertTransaction(
-      TransactionsCompanion.insert(id: 't3', accountId: 'a1', toAccountId: Value('a2'), type: kTransfer, amount: 700, date: d3),
+      TransactionsCompanion.insert(
+        id: 't1',
+        accountId: 'a1',
+        type: kIncome,
+        amount: 5000,
+        date: d1,
+      ),
+      id: 't1',
+    );
+    await db.upsertTransaction(
+      TransactionsCompanion.insert(
+        id: 't2',
+        accountId: 'a1',
+        type: kExpense,
+        amount: 1200,
+        date: d2,
+      ),
+      id: 't2',
+    );
+    await db.upsertTransaction(
+      TransactionsCompanion.insert(
+        id: 't3',
+        accountId: 'a1',
+        toAccountId: Value('a2'),
+        type: kTransfer,
+        amount: 700,
+        date: d3,
+      ),
       id: 't3',
     );
     await db.upsertTransaction(
-      TransactionsCompanion.insert(id: 't4', accountId: 'a2', toAccountId: Value('a1'), type: kTransfer, amount: 900, date: d4),
+      TransactionsCompanion.insert(
+        id: 't4',
+        accountId: 'a2',
+        toAccountId: Value('a1'),
+        type: kTransfer,
+        amount: 900,
+        date: d4,
+      ),
       id: 't4',
     );
 
@@ -304,7 +491,9 @@ void main() {
       ),
       id: 'd1',
     );
-    final row = await (db.select(db.accounts)..where((t) => t.id.equals('d1'))).getSingle();
+    final row = await (db.select(
+      db.accounts,
+    )..where((t) => t.id.equals('d1'))).getSingle();
     expect(row.type, 'digital');
     expect(row.icon, 'digital');
     expect(await db.accountBalance('d1'), 9900);
@@ -317,19 +506,33 @@ void main() {
     final income = cats.firstWhere((c) => c.type == kIncome);
 
     await db.upsertSubcategory(
-      SubcategoriesCompanion.insert(id: 's1', categoryId: expense.id, name: 'Mercado'),
+      SubcategoriesCompanion.insert(
+        id: 's1',
+        categoryId: expense.id,
+        name: 'Mercado',
+      ),
       id: 's1',
     );
     await db.upsertSubcategory(
-      SubcategoriesCompanion.insert(id: 's2', categoryId: expense.id, name: 'Farmácia'),
+      SubcategoriesCompanion.insert(
+        id: 's2',
+        categoryId: expense.id,
+        name: 'Farmácia',
+      ),
       id: 's2',
     );
     await db.upsertSubcategory(
-      SubcategoriesCompanion.insert(id: 's3', categoryId: income.id, name: 'Projetos'),
+      SubcategoriesCompanion.insert(
+        id: 's3',
+        categoryId: income.id,
+        name: 'Projetos',
+      ),
       id: 's3',
     );
 
-    final sub = await (db.select(db.subcategories)..where((t) => t.id.equals('s1'))).getSingle();
+    final sub = await (db.select(
+      db.subcategories,
+    )..where((t) => t.id.equals('s1'))).getSingle();
     expect(sub.status, 'active');
     expect(sub.categoryId, expense.id);
 
@@ -340,12 +543,23 @@ void main() {
 
   test('lançamento: relacionamentos, status padrão e timestamps', () async {
     await db.upsertAccount(
-      AccountsCompanion.insert(id: 'a1', name: 'Carteira', type: const Value('cash'), initialBalance: const Value(0)),
+      AccountsCompanion.insert(
+        id: 'a1',
+        name: 'Carteira',
+        type: const Value('cash'),
+        initialBalance: const Value(0),
+      ),
       id: 'a1',
     );
-    final cat = (await db.getCategories()).firstWhere((c) => c.type == kExpense);
+    final cat = (await db.getCategories()).firstWhere(
+      (c) => c.type == kExpense,
+    );
     await db.upsertSubcategory(
-      SubcategoriesCompanion.insert(id: 's1', categoryId: cat.id, name: 'Mercado'),
+      SubcategoriesCompanion.insert(
+        id: 's1',
+        categoryId: cat.id,
+        name: 'Mercado',
+      ),
       id: 's1',
     );
 
@@ -362,7 +576,9 @@ void main() {
       id: 't1',
     );
 
-    final tx = await (db.select(db.transactions)..where((t) => t.id.equals('t1'))).getSingle();
+    final tx = await (db.select(
+      db.transactions,
+    )..where((t) => t.id.equals('t1'))).getSingle();
     expect(tx.status, 'posted'); // efetivado por padrão
     expect(tx.categoryId, cat.id);
     expect(tx.subcategoryId, 's1');
@@ -392,7 +608,11 @@ void main() {
     // subcategoria sem categoria válida
     await expectLater(
       db.upsertSubcategory(
-        SubcategoriesCompanion.insert(id: 'sBad', categoryId: 'nao-existe', name: 'X'),
+        SubcategoriesCompanion.insert(
+          id: 'sBad',
+          categoryId: 'nao-existe',
+          name: 'X',
+        ),
         id: 'sBad',
       ),
       throwsA(anything),

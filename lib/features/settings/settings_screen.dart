@@ -203,6 +203,10 @@ class SettingsScreen extends ConsumerWidget {
     final db = ref.read(demoDatabaseProvider);
     await db.ensureDefaultAccount();
     await DemoData.load(db);
+    await ref.read(primaryDatabaseProvider).setSetting(
+      activeDatabaseSelectionKey,
+      'demo',
+    );
     ref.read(activeDatabaseProvider.notifier).state = db;
     if (context.mounted)
       showAppSnack(context, 'Modo demonstração carregado — explore as abas!');
@@ -216,6 +220,10 @@ class SettingsScreen extends ConsumerWidget {
       confirmLabel: 'Sair do demo',
     );
     if (!ok) return;
+    await ref.read(primaryDatabaseProvider).setSetting(
+      activeDatabaseSelectionKey,
+      'real',
+    );
     ref.read(activeDatabaseProvider.notifier).state = null;
     if (context.mounted)
       showAppSnack(

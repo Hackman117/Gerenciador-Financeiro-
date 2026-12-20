@@ -4,6 +4,7 @@ import 'package:finamind/data/database.dart';
 import 'package:finamind/data/demo_data.dart';
 import 'package:finamind/data/providers.dart';
 import 'package:finamind/features/budgets/budgets_screen.dart';
+import 'package:finamind/features/accounts/accounts_screen.dart';
 import 'package:finamind/features/categories/categories_screen.dart';
 import 'package:finamind/features/credit_cards/credit_cards_screen.dart';
 import 'package:finamind/features/dashboard/dashboard_screen.dart';
@@ -256,6 +257,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Relatorios atualiza ao trocar para o banco demo', (tester) async {
+    await seedMonth();
+    await pumpScreen(tester, const ReportsScreen());
+    expect(find.textContaining('3.500,00'), findsWidgets);
+
+    await binding.runAsync(() => DemoData.load(demoDb));
+    container.read(activeDatabaseProvider.notifier).state = demoDb;
+    await flushAsync(tester);
+
+    expect(find.textContaining('6.200,00'), findsWidgets);
+    expect(find.textContaining('4.385,27'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('telas vazias mostram estado vazio em vez de quebrar', (tester) async {
     await pumpScreen(tester, const TransactionsScreen());
     expect(find.text('Sem transações'), findsOneWidget);
@@ -295,6 +310,7 @@ void main() {
     await flushAsync(tester);
 
     expect(attempts, 2);
+    await scrollUntilVisible(tester, find.text('Panorama do mês'));
     expect(find.text('Panorama do mês'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -336,6 +352,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('panorama vazio oferece o demo no início da página', (tester) async {
+    await pumpScreen(tester, const DashboardScreen());
+    expect(find.text('Veja o FinaMind em ação'), findsOneWidget);
+    expect(find.text('Carregar dados de exemplo'), findsOneWidget);
+  });
+
   testWidgets('modo demonstração preenche as telas com dados fictícios', (tester) async {
     await binding.runAsync(() => DemoData.load(demoDb));
     container.read(activeDatabaseProvider.notifier).state = demoDb;
@@ -348,6 +370,16 @@ void main() {
 
     await pumpScreen(tester, const TransactionsScreen());
     expect(find.textContaining('Notebook Dell'), findsWidgets);
+    await tester.enterText(find.byType(TextField).first, 'Bolsa Família (exemplo)');
+    await flushAsync(tester);
+    expect(find.text('Bolsa Família (exemplo)'), findsWidgets);
+    await tester.enterText(find.byType(TextField).first, '');
+    await flushAsync(tester);
+
+    await pumpScreen(tester, const AccountsScreen());
+    expect(find.text('Cartão cesta básica CDL'), findsOneWidget);
+    expect(find.text('Conta corrente'), findsWidgets);
+
     await pumpScreen(tester, const BudgetsScreen());
     expect(tester.takeException(), isNull);
     await pumpScreen(tester, const GoalsScreen());
@@ -366,8 +398,15 @@ void main() {
 
     /// Cartões mostra a seção dos desativados.
     await pumpScreen(tester, const CreditCardsScreen());
+    expect(find.text('Cartão Nubank'), findsOneWidget);
+    expect(find.text('Cartão Inter'), findsOneWidget);
     await scrollUntilVisible(tester, find.text('Desativados'));
     expect(find.text('Desativados'), findsWidgets);
+    expect(tester.takeException(), isNull);
+
+    await pumpScreen(tester, const ReportsScreen());
+    expect(find.text('Arrecadação do período'), findsOneWidget);
+    expect(find.text('Fluxo de caixa no período'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     /// Categorias mostra a personalizada 'Pets'.

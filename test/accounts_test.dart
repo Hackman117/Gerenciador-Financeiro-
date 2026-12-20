@@ -18,7 +18,10 @@ void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
-    db = await binding.runAsync(() async => AppDatabase.forTesting(NativeDatabase.memory())) ??
+    db =
+        await binding.runAsync(
+          () async => AppDatabase.forTesting(NativeDatabase.memory()),
+        ) ??
         AppDatabase.forTesting(NativeDatabase.memory());
     container = ProviderContainer(
       overrides: [databaseProvider.overrideWithValue(db)],
@@ -39,15 +42,19 @@ void main() {
 
   /// Deixa o Drift (execução em zona real) concluir fora do FakeAsync.
   Future<void> flushAsync(WidgetTester tester) async {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await settle(tester);
   }
 
   Future<void> pumpScreen(WidgetTester tester) async {
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: const MaterialApp(home: AccountsScreen()),
-    ));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: AccountsScreen()),
+      ),
+    );
     await flushAsync(tester);
   }
 
@@ -70,7 +77,9 @@ void main() {
       ),
       id: id,
     );
-    return (await (db.select(db.accounts)..where((t) => t.id.equals(id))).getSingle());
+    return (await (db.select(
+      db.accounts,
+    )..where((t) => t.id.equals(id))).getSingle());
   }
 
   Future<void> seedIncome(String id, String accountId, int amount) async {
@@ -87,10 +96,17 @@ void main() {
   }
 
   Finder cardOf(String id) => find.byKey(ValueKey('account_card_$id'));
-  Finder archivedTileOf(String id) => find.byKey(ValueKey('account_archived_$id'));
+  Finder archivedTileOf(String id) =>
+      find.byKey(ValueKey('account_archived_$id'));
 
   testWidgets('listar contas mostra nome, tipo e saldo atual', (tester) async {
-    await seedAccount('c1', 'Carteira', type: 'cash', initial: 1000, isDefault: true);
+    await seedAccount(
+      'c1',
+      'Carteira',
+      type: 'cash',
+      initial: 1000,
+      isDefault: true,
+    );
     await seedAccount('n1', 'Nubank', type: 'checking', initial: 25000);
     await pumpScreen(tester);
 
@@ -103,36 +119,110 @@ void main() {
     expect(find.text('Padrão'), findsOneWidget);
   });
 
-  testWidgets('criar conta (tipo conta digital) com saldo inicial mostra o card', (tester) async {
-    await pumpScreen(tester);
-    expect(find.text('Nenhuma conta'), findsOneWidget);
+  testWidgets(
+    'criar conta (tipo conta digital) com saldo inicial mostra o card',
+    (tester) async {
+      await pumpScreen(tester);
+      expect(find.text('Nenhuma conta'), findsOneWidget);
 
+      await tester.tap(find.byType(FloatingActionButton));
+      await settle(tester);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('account_name')),
+        'Poupança Digital',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('account_initial')),
+        '150000',
+      );
+
+      await tester.tap(find.byKey(const ValueKey('account_type')));
+      await settle(tester);
+      await tester.tap(find.text('Conta digital').last);
+      await settle(tester);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Criar conta'));
+      await flushAsync(tester);
+
+      expect(find.text('Poupança Digital'), findsOneWidget);
+      expect(find.text('Conta digital'), findsOneWidget);
+      expect(find.text(Formats.money(150000)), findsOneWidget);
+
+      final saved = await (db.select(
+        db.accounts,
+      )..where((t) => t.name.equals('Poupança Digital'))).getSingleOrNull();
+      expect(saved, isNotNull);
+      expect(saved!.type, 'digital');
+      expect(saved.initialBalance, 150000);
+    },
+  );
+
+  testWidgets('conta de benefício mostra saldo e abate compras sem crédito', (
+    tester,
+  ) async {
+    await pumpScreen(tester);
     await tester.tap(find.byType(FloatingActionButton));
     await settle(tester);
 
-    await tester.enterText(find.byKey(const ValueKey('account_name')), 'Poupança Digital');
-    await tester.enterText(find.byKey(const ValueKey('account_initial')), '150000');
-
+    await tester.enterText(
+      find.byKey(const ValueKey('account_name')),
+      'Benefício CDL',
+    );
+    await tester.enterText(find.byKey(const ValueKey('account_initial')), '0');
     await tester.tap(find.byKey(const ValueKey('account_type')));
     await settle(tester);
-    await tester.tap(find.text('Conta digital').last);
+    await tester.tap(find.text('Conta de benefício').last);
     await settle(tester);
-
     await tester.tap(find.widgetWithText(FilledButton, 'Criar conta'));
     await flushAsync(tester);
 
-    expect(find.text('Poupança Digital'), findsOneWidget);
-    expect(find.text('Conta digital'), findsOneWidget);
-    expect(find.text(Formats.money(150000)), findsOneWidget);
+    final saved = await (db.select(
+      db.accounts,
+    )..where((account) => account.name.equals('Benefício CDL'))).getSingle();
+    expect(saved.type, 'benefit');
+    expect(find.text('Conta de benefício'), findsOneWidget);
+    expect(find.text(Formats.money(0)), findsOneWidget);
 
-    final saved = await (db.select(db.accounts)..where((t) => t.name.equals('Poupança Digital'))).getSingleOrNull();
-    expect(saved, isNotNull);
-    expect(saved!.type, 'digital');
-    expect(saved.initialBalance, 150000);
+    await db.saveTransactionWithFundingAllocations(
+      TransactionsCompanion.insert(
+        id: 'carga-cdl',
+        accountId: saved.id,
+        type: kIncome,
+        amount: 10000,
+        date: DateTime.now(),
+      ),
+      id: 'carga-cdl',
+    );
+    expect(await db.accountBalance(saved.id), 10000);
+
+    await db.saveTransactionWithFundingAllocations(
+      TransactionsCompanion.insert(
+        id: 'compra-cdl',
+        accountId: saved.id,
+        categoryId: const Value('alimentação'),
+        type: kExpense,
+        amount: 1250,
+        date: DateTime.now(),
+      ),
+      id: 'compra-cdl',
+    );
+    expect(await db.accountBalance(saved.id), 8750);
+    await flushAsync(tester);
+    expect(find.text(Formats.money(8750)), findsOneWidget);
+    expect(await db.getCreditCards(), isEmpty);
   });
 
-  testWidgets('visualizar conta mostra tipo, saldo inicial e saldo atual', (tester) async {
-    await seedAccount('n1', 'Nubank', type: 'checking', initial: 5000, isDefault: true);
+  testWidgets('visualizar conta mostra tipo, saldo inicial e saldo atual', (
+    tester,
+  ) async {
+    await seedAccount(
+      'n1',
+      'Nubank',
+      type: 'checking',
+      initial: 5000,
+      isDefault: true,
+    );
     await seedIncome('t1', 'n1', 3000);
     await pumpScreen(tester);
 
@@ -145,12 +235,20 @@ void main() {
     expect(find.text('Saldo inicial'), findsOneWidget);
     expect(find.text(Formats.money(5000)), findsOneWidget);
     expect(find.text(Formats.money(8000)), findsOneWidget);
-    final balanceText = tester.widget<Text>(find.byKey(const ValueKey('account_detail_balance')));
+    final balanceText = tester.widget<Text>(
+      find.byKey(const ValueKey('account_detail_balance')),
+    );
     expect(balanceText.data, Formats.money(8000));
   });
 
   testWidgets('editar conta atualiza nome e saldo inicial', (tester) async {
-    await seedAccount('n1', 'Nubank', type: 'checking', initial: 5000, isDefault: true);
+    await seedAccount(
+      'n1',
+      'Nubank',
+      type: 'checking',
+      initial: 5000,
+      isDefault: true,
+    );
     await pumpScreen(tester);
 
     await tester.tap(cardOf('n1'));
@@ -158,8 +256,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('account_detail_edit')));
     await settle(tester);
 
-    await tester.enterText(find.byKey(const ValueKey('account_name')), 'Nubank PJ');
-    await tester.enterText(find.byKey(const ValueKey('account_initial')), '999');
+    await tester.enterText(
+      find.byKey(const ValueKey('account_name')),
+      'Nubank PJ',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('account_initial')),
+      '999',
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Salvar'));
     await flushAsync(tester);
 
@@ -167,12 +271,16 @@ void main() {
     expect(find.text('Nubank PJ'), findsWidgets);
     expect(find.text(Formats.money(999)), findsWidgets);
 
-    final edited = await (db.select(db.accounts)..where((t) => t.id.equals('n1'))).getSingle();
+    final edited = await (db.select(
+      db.accounts,
+    )..where((t) => t.id.equals('n1'))).getSingle();
     expect(edited.name, 'Nubank PJ');
     expect(edited.initialBalance, 999);
   });
 
-  testWidgets('desativar e reativar conta move entre as seções', (tester) async {
+  testWidgets('desativar e reativar conta move entre as seções', (
+    tester,
+  ) async {
     await seedAccount('c1', 'Carteira', type: 'cash', isDefault: true);
     await seedAccount('n1', 'Nubank', type: 'checking', initial: 1000);
     await pumpScreen(tester);
@@ -202,7 +310,10 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     await settle(tester);
-    expect(find.byKey(const ValueKey('account_detail_reactivate')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('account_detail_reactivate')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(const ValueKey('account_detail_reactivate')));
     await flushAsync(tester);
@@ -211,29 +322,40 @@ void main() {
     expect(find.text('Desativadas'), findsNothing);
   });
 
-  testWidgets('excluir conta remove da lista, arquiva transações e redefine a padrão', (tester) async {
-    await seedAccount('c1', 'Carteira', type: 'cash', initial: 2000);
-    await seedAccount('n1', 'Nubank', type: 'checking', initial: 700, isDefault: true);
-    await seedIncome('t1', 'n1', 100);
-    await pumpScreen(tester);
+  testWidgets(
+    'excluir conta remove da lista, arquiva transações e redefine a padrão',
+    (tester) async {
+      await seedAccount('c1', 'Carteira', type: 'cash', initial: 2000);
+      await seedAccount(
+        'n1',
+        'Nubank',
+        type: 'checking',
+        initial: 700,
+        isDefault: true,
+      );
+      await seedIncome('t1', 'n1', 100);
+      await pumpScreen(tester);
 
-    await tester.tap(cardOf('n1'));
-    await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('account_detail_delete')));
-    await settle(tester);
+      await tester.tap(cardOf('n1'));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('account_detail_delete')));
+      await settle(tester);
 
-    expect(find.text('Excluir conta?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Excluir'));
-    await flushAsync(tester);
+      expect(find.text('Excluir conta?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Excluir'));
+      await flushAsync(tester);
 
-    expect(find.text('Nubank'), findsNothing);
-    expect(cardOf('c1'), findsOneWidget);
+      expect(find.text('Nubank'), findsNothing);
+      expect(cardOf('c1'), findsOneWidget);
 
-    final deleted = await (db.select(db.accounts)..where((t) => t.id.equals('n1'))).getSingle();
-    expect(deleted.deletedAt, isNotNull);
-    final remaining = await db.getAccounts();
-    expect(remaining.map((a) => a.id), ['c1']);
-    final newDefault = await db.defaultAccount();
-    expect(newDefault!.id, 'c1');
-  });
+      final deleted = await (db.select(
+        db.accounts,
+      )..where((t) => t.id.equals('n1'))).getSingle();
+      expect(deleted.deletedAt, isNotNull);
+      final remaining = await db.getAccounts();
+      expect(remaining.map((a) => a.id), ['c1']);
+      final newDefault = await db.defaultAccount();
+      expect(newDefault!.id, 'c1');
+    },
+  );
 }

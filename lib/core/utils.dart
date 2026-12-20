@@ -5,9 +5,13 @@ import 'theme/app_theme.dart';
 
 /// Último instante do dia: os filtros de período com `date <= to` são inclusivos,
 /// então o fim de um mês/intervalo precisa chegar às 23:59, senão o último dia some.
-DateTime endOfDay(DateTime date) => DateTime(date.year, date.month, date.day, 23, 59, 59, 999);
+DateTime endOfDay(DateTime date) =>
+    DateTime(date.year, date.month, date.day, 23, 59, 59, 999);
 
-final NumberFormat _currency = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
+final NumberFormat _currency = NumberFormat.currency(
+  locale: 'pt_BR',
+  symbol: 'R\$',
+);
 final NumberFormat _percent = NumberFormat.percentPattern('pt_BR');
 final DateFormat _dayMonth = DateFormat('dd/MM/yyyy');
 final DateFormat _dayMonthShort = DateFormat('dd MMM', 'pt_BR');
@@ -23,7 +27,8 @@ abstract final class Formats {
 
   static String compactMoney(int cents) {
     final value = cents / 100;
-    if (value.abs() >= 1000000) return 'R\$ ${(value / 1000000).toStringAsFixed(1)}M';
+    if (value.abs() >= 1000000)
+      return 'R\$ ${(value / 1000000).toStringAsFixed(1)}M';
     if (value.abs() >= 1000) return 'R\$ ${(value / 1000).toStringAsFixed(1)}k';
     return _currency.format(value);
   }
@@ -98,14 +103,15 @@ abstract final class CategoryIcons {
 
 abstract final class AccountIcons {
   static IconData byType(String type) => switch (type) {
-        'cash' => Icons.payments_rounded,
-        'savings' => Icons.savings_rounded,
-        'credit' => Icons.credit_card_rounded,
-        'investment' => Icons.trending_up_rounded,
-        'wallet' => Icons.account_balance_wallet_rounded,
-        'digital' => Icons.smartphone_rounded,
-        _ => Icons.account_balance_rounded,
-      };
+    'cash' => Icons.payments_rounded,
+    'savings' => Icons.savings_rounded,
+    'credit' => Icons.credit_card_rounded,
+    'investment' => Icons.trending_up_rounded,
+    'wallet' => Icons.account_balance_wallet_rounded,
+    'digital' => Icons.smartphone_rounded,
+    'benefit' => Icons.redeem_rounded,
+    _ => Icons.account_balance_rounded,
+  };
 }
 
 Color expenseColor(BuildContext context) => Theme.of(context).colorScheme.error;

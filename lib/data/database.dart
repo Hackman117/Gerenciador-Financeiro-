@@ -15,7 +15,7 @@ const String kExpense = 'expense';
 const String kTransfer = 'transfer';
 
 const String kAccountTypes =
-    'checking, savings, cash, credit, investment, wallet, digital';
+    'checking, savings, cash, credit, investment, wallet, digital, benefit';
 
 const _uuid = Uuid();
 
@@ -107,7 +107,56 @@ class Transactions extends Table {
   TextColumn get recurringId => text().nullable()();
   TextColumn get subcategoryId =>
       text().nullable().references(Subcategories, #id)();
+  TextColumn get incomeSourceId =>
+      text().nullable().references(IncomeSources, #id)();
   TextColumn get status => text().withDefault(const Constant('posted'))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// One optional receipt image per transaction. This table is local-only and
+/// intentionally excluded from Supabase sync.
+@DataClassName('ReceiptAttachment')
+class ReceiptAttachments extends Table {
+  TextColumn get transactionId =>
+      text().references(Transactions, #id, onDelete: KeyAction.cascade)();
+  BlobColumn get imageBytes => blob()();
+  TextColumn get mimeType => text().withDefault(const Constant('image/*'))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {transactionId};
+}
+
+@DataClassName('IncomeSource')
+class IncomeSources extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text().withLength(min: 1, max: 80)();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Portions of an expense explicitly attributed to income transactions.
+/// An expense may remain unattributed, but any saved attribution must add up
+/// to its full amount so reports never imply a partial funding source.
+@DataClassName('FundingAllocation')
+class FundingAllocations extends Table {
+  TextColumn get id => text()();
+  @ReferenceName('expenseFundingAllocations')
+  TextColumn get expenseTransactionId =>
+      text().references(Transactions, #id, onDelete: KeyAction.cascade)();
+  @ReferenceName('incomeFundingAllocations')
+  TextColumn get incomeTransactionId =>
+      text().references(Transactions, #id, onDelete: KeyAction.cascade)();
+  IntColumn get amount => integer()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -194,13 +243,38 @@ class Settings extends Table {
   Set<Column> get primaryKey => {key};
 }
 
+class FundingAllocationInput {
+  final String incomeTransactionId;
+  final int amount;
+
+  const FundingAllocationInput({
+    required this.incomeTransactionId,
+    required this.amount,
+  });
+}
+
+class ReceiptAttachmentInput {
+  final Uint8List imageBytes;
+  final String mimeType;
+
+  const ReceiptAttachmentInput({
+    required this.imageBytes,
+    required this.mimeType,
+  });
+}
+
+const int maxReceiptAttachmentBytes = 8 * 1024 * 1024;
+
 @DriftDatabase(
   tables: [
     Accounts,
     Users,
     Categories,
     Subcategories,
+    IncomeSources,
     Transactions,
+    ReceiptAttachments,
+    FundingAllocations,
     RecurringRules,
     Budgets,
     Goals,
@@ -225,7 +299,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -242,6 +316,12 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(transactions, transactions.subcategoryId);
         await m.addColumn(transactions, transactions.status);
       }
+      if (from < 4) await m.createTable(fundingAllocations);
+      if (from < 5) {
+        await m.createTable(incomeSources);
+        await m.addColumn(transactions, transactions.incomeSourceId);
+      }
+      if (from < 6) await m.createTable(receiptAttachments);
       await _ensureCreditTables();
     },
   );
@@ -444,6 +524,10 @@ class AppDatabase extends _$AppDatabase {
   Future<void> upsertTransactionFromRemote(TransactionsCompanion data) =>
       into(transactions).insertOnConflictUpdate(data);
 
+  Future<void> upsertFundingAllocationFromRemote(
+    FundingAllocationsCompanion data,
+  ) => into(fundingAllocations).insertOnConflictUpdate(data);
+
   Future<void> upsertRecurringFromRemote(RecurringRulesCompanion data) =>
       into(recurringRules).insertOnConflictUpdate(data);
 
@@ -473,7 +557,9 @@ class AppDatabase extends _$AppDatabase {
       'accounts',
       'categories',
       'subcategories',
+      'income_sources',
       'transactions',
+      'funding_allocations',
       'recurring_rules',
       'budgets',
       'goals',
@@ -506,7 +592,9 @@ class AppDatabase extends _$AppDatabase {
       'accounts',
       'categories',
       'subcategories',
+      'income_sources',
       'transactions',
+      'funding_allocations',
       'recurring_rules',
       'budgets',
       'goals',
@@ -542,7 +630,9 @@ class AppDatabase extends _$AppDatabase {
       'accounts',
       'categories',
       'subcategories',
+      'income_sources',
       'transactions',
+      'funding_allocations',
       'recurring_rules',
       'budgets',
       'goals',
@@ -572,63 +662,49 @@ class AppDatabase extends _$AppDatabase {
     accounts,
   )..where((t) => t.deletedAt.isNull() & t.archived.equals(false))).get();
 
-  Future<int> accountBalance(String accountId, {DateTime? until}) async {
-    final account = await (select(
-      accounts,
-    )..where((t) => t.id.equals(accountId))).getSingleOrNull();
-    if (account == null) return 0;
-    var balance = account.initialBalance;
-
-    final inflow = await customSelect(
-      'SELECT COALESCE(SUM(amount), 0) AS total FROM transactions '
-      'WHERE deleted_at IS NULL AND account_id = ? AND type = ? ${until != null ? 'AND date <= ?' : ''}',
-      variables: [
-        Variable.withString(accountId),
-        Variable.withString(kIncome),
+  Selectable<QueryRow> _accountBalanceQuery(
+    String accountId, {
+    DateTime? until,
+  }) {
+    final dateClause = until == null ? '' : ' AND date <= ?';
+    final variables = <Variable<Object>>[
+      for (final type in [kIncome, kExpense, kTransfer]) ...[
+        Variable.withString(type),
         if (until != null) Variable.withDateTime(until),
       ],
-      readsFrom: {transactions},
-    ).getSingle();
-    balance += inflow.read<int>('total');
-
-    final outflow = await customSelect(
-      'SELECT COALESCE(SUM(amount), 0) AS total FROM transactions '
-      'WHERE deleted_at IS NULL AND account_id = ? AND type = ? ${until != null ? 'AND date <= ?' : ''}',
-      variables: [
-        Variable.withString(accountId),
-        Variable.withString(kExpense),
-        if (until != null) Variable.withDateTime(until),
-      ],
-      readsFrom: {transactions},
-    ).getSingle();
-    balance -= outflow.read<int>('total');
-
-    final sent = await customSelect(
-      'SELECT COALESCE(SUM(amount), 0) AS total FROM transactions '
-      'WHERE deleted_at IS NULL AND account_id = ? AND type = ? ${until != null ? 'AND date <= ?' : ''}',
-      variables: [
-        Variable.withString(accountId),
-        Variable.withString(kTransfer),
-        if (until != null) Variable.withDateTime(until),
-      ],
-      readsFrom: {transactions},
-    ).getSingle();
-    balance -= sent.read<int>('total');
-
-    final received = await customSelect(
-      'SELECT COALESCE(SUM(amount), 0) AS total FROM transactions '
-      'WHERE deleted_at IS NULL AND to_account_id = ? AND type = ? ${until != null ? 'AND date <= ?' : ''}',
-      variables: [
-        Variable.withString(accountId),
-        Variable.withString(kTransfer),
-        if (until != null) Variable.withDateTime(until),
-      ],
-      readsFrom: {transactions},
-    ).getSingle();
-    balance += received.read<int>('total');
-
-    return balance;
+      Variable.withString(kTransfer),
+      if (until != null) Variable.withDateTime(until),
+      Variable.withString(accountId),
+    ];
+    return customSelect(
+      'SELECT a.initial_balance '
+      '+ COALESCE((SELECT SUM(t.amount) FROM transactions t '
+      'WHERE t.deleted_at IS NULL AND t.account_id = a.id AND t.type = ?$dateClause), 0) '
+      '- COALESCE((SELECT SUM(t.amount) FROM transactions t '
+      'WHERE t.deleted_at IS NULL AND t.account_id = a.id AND t.type = ?$dateClause), 0) '
+      '- COALESCE((SELECT SUM(t.amount) FROM transactions t '
+      'WHERE t.deleted_at IS NULL AND t.account_id = a.id AND t.type = ?$dateClause), 0) '
+      '+ COALESCE((SELECT SUM(t.amount) FROM transactions t '
+      'WHERE t.deleted_at IS NULL AND t.to_account_id = a.id AND t.type = ?$dateClause), 0) '
+      'AS balance FROM accounts a WHERE a.id = ?',
+      variables: variables,
+      readsFrom: {accounts, transactions},
+    );
   }
+
+  Future<int> accountBalance(String accountId, {DateTime? until}) async {
+    final row = await _accountBalanceQuery(
+      accountId,
+      until: until,
+    ).getSingleOrNull();
+    return row?.read<int>('balance') ?? 0;
+  }
+
+  /// Emits whenever the account or any transaction affecting its balance changes.
+  Stream<int> watchAccountBalance(String accountId, {DateTime? until}) =>
+      _accountBalanceQuery(accountId, until: until).watch().map(
+        (rows) => rows.isEmpty ? 0 : rows.single.read<int>('balance'),
+      );
 
   Future<int> totalBalance() async {
     final list = await getAccounts();
@@ -681,15 +757,41 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  Future<void> softDelete(String table, String id) => customUpdate(
-    'UPDATE $table SET deleted_at = ?, updated_at = ? WHERE id = ?',
-    variables: [
-      Variable.withDateTime(_now),
-      Variable.withDateTime(_now),
-      Variable.withString(id),
-    ],
-    updates: {allTables.firstWhere((t) => t.actualTableName == table)},
-  );
+  Future<void> softDelete(String table, String id) async {
+    if (table == 'transactions') {
+      final row =
+          await (select(transactions)
+                ..where((tx) => tx.id.equals(id) & tx.deletedAt.isNull()))
+              .getSingleOrNull();
+      if (row?.type == kIncome && await _allocatedToIncome(id) > 0) {
+        throw ArgumentError(
+          'Esta receita já está atribuída a despesas. Remova as atribuições primeiro.',
+        );
+      }
+    }
+    if (table == 'income_sources') {
+      final linked =
+          await (select(transactions)..where(
+                (row) => row.incomeSourceId.equals(id) & row.deletedAt.isNull(),
+              ))
+              .get();
+      if (linked.isNotEmpty) {
+        throw ArgumentError(
+          'Esta fonte já tem recebimentos. Edite o nome para preservar o histórico.',
+        );
+      }
+    }
+    final now = _now;
+    await customUpdate(
+      'UPDATE $table SET deleted_at = ?, updated_at = ? WHERE id = ?',
+      variables: [
+        Variable.withDateTime(now),
+        Variable.withDateTime(now),
+        Variable.withString(id),
+      ],
+      updates: {allTables.firstWhere((t) => t.actualTableName == table)},
+    );
+  }
 
   // -------------------------------------------------------- transactions
 
@@ -730,6 +832,306 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  Stream<List<IncomeSource>> watchFundingSources() =>
+      (select(incomeSources)
+            ..where((row) => row.deletedAt.isNull())
+            ..orderBy([(row) => OrderingTerm.asc(row.name)]))
+          .watch();
+
+  Future<IncomeSource> createIncomeSource(String name) async {
+    final normalizedName = name.trim();
+    if (normalizedName.isEmpty) {
+      throw ArgumentError('Informe o nome da fonte de renda.');
+    }
+    if (normalizedName.length > 80) {
+      throw ArgumentError('O nome da fonte pode ter no máximo 80 caracteres.');
+    }
+    final existing = await (select(
+      incomeSources,
+    )..where((row) => row.deletedAt.isNull())).get();
+    if (existing.any(
+      (row) => row.name.toLowerCase() == normalizedName.toLowerCase(),
+    )) {
+      throw ArgumentError('Já existe uma fonte com esse nome.');
+    }
+    final now = _now;
+    final id = newId();
+    await into(incomeSources).insert(
+      IncomeSourcesCompanion.insert(
+        id: id,
+        name: normalizedName,
+        createdAt: Value(now),
+        updatedAt: Value(now),
+      ),
+    );
+    return (select(
+      incomeSources,
+    )..where((row) => row.id.equals(id))).getSingle();
+  }
+
+  Future<void> renameIncomeSource(String id, String name) async {
+    final normalizedName = name.trim();
+    if (normalizedName.isEmpty || normalizedName.length > 80) {
+      throw ArgumentError('O nome da fonte deve ter entre 1 e 80 caracteres.');
+    }
+    final existing = await (select(
+      incomeSources,
+    )..where((row) => row.deletedAt.isNull() & row.id.isNotValue(id))).get();
+    if (existing.any(
+      (row) => row.name.toLowerCase() == normalizedName.toLowerCase(),
+    )) {
+      throw ArgumentError('Já existe uma fonte com esse nome.');
+    }
+    await (update(incomeSources)..where((row) => row.id.equals(id))).write(
+      IncomeSourcesCompanion(
+        name: Value(normalizedName),
+        updatedAt: Value(_now),
+      ),
+    );
+  }
+
+  Future<void> upsertIncomeSourceFromRemote(IncomeSourcesCompanion data) =>
+      into(incomeSources).insertOnConflictUpdate(data);
+
+  Stream<List<Tx>> watchIncomeSources({int limit = 500}) =>
+      (select(transactions)
+            ..where((row) => row.deletedAt.isNull() & row.type.equals(kIncome))
+            ..orderBy([
+              (row) => OrderingTerm.desc(row.date),
+              (row) => OrderingTerm.desc(row.createdAt),
+            ])
+            ..limit(limit))
+          .watch();
+
+  Stream<List<FundingAllocation>> watchFundingAllocations(
+    String expenseTransactionId,
+  ) =>
+      (select(fundingAllocations)
+            ..where(
+              (row) =>
+                  row.expenseTransactionId.equals(expenseTransactionId) &
+                  row.deletedAt.isNull(),
+            )
+            ..orderBy([(row) => OrderingTerm.asc(row.createdAt)]))
+          .watch();
+
+  Future<int> availableFundingCents(
+    String incomeTransactionId, {
+    String? excludingExpenseTransactionId,
+  }) async {
+    final source =
+        await (select(transactions)..where(
+              (row) =>
+                  row.id.equals(incomeTransactionId) & row.deletedAt.isNull(),
+            ))
+            .getSingleOrNull();
+    if (source == null || source.type != kIncome) return 0;
+
+    final excludedId = excludingExpenseTransactionId;
+    final sql = StringBuffer(
+      'SELECT COALESCE(SUM(allocations.amount), 0) AS total '
+      'FROM funding_allocations allocations '
+      'JOIN transactions expenses '
+      'ON expenses.id = allocations.expense_transaction_id '
+      'WHERE allocations.income_transaction_id = ? '
+      'AND allocations.deleted_at IS NULL AND expenses.deleted_at IS NULL',
+    );
+    final variables = <Variable<Object>>[
+      Variable.withString(incomeTransactionId),
+    ];
+    if (excludedId != null) {
+      sql.write(' AND allocations.expense_transaction_id <> ?');
+      variables.add(Variable.withString(excludedId));
+    }
+    final used = await customSelect(
+      sql.toString(),
+      variables: variables,
+      readsFrom: {fundingAllocations, transactions},
+    ).getSingle();
+    return source.amount - used.read<int>('total');
+  }
+
+  Future<int> _allocatedToIncome(String incomeTransactionId) async {
+    final result = await customSelect(
+      'SELECT COALESCE(SUM(allocations.amount), 0) AS total '
+      'FROM funding_allocations allocations '
+      'JOIN transactions expenses '
+      'ON expenses.id = allocations.expense_transaction_id '
+      'WHERE allocations.income_transaction_id = ? '
+      'AND allocations.deleted_at IS NULL AND expenses.deleted_at IS NULL',
+      variables: [Variable.withString(incomeTransactionId)],
+      readsFrom: {fundingAllocations, transactions},
+    ).getSingle();
+    return result.read<int>('total');
+  }
+
+  /// Saves an expense and its source allocations as one SQLite transaction.
+  /// Empty allocations mean the expense is intentionally left unattributed.
+  /// Once a user attributes a spend, every cent must have a declared origin.
+  Future<void> saveTransactionWithFundingAllocations(
+    TransactionsCompanion data, {
+    required String id,
+    List<FundingAllocationInput> allocations = const [],
+    ReceiptAttachmentInput? receiptAttachment,
+    bool removeReceiptAttachment = false,
+  }) async {
+    await transaction(() async {
+      final now = _now;
+      final existing = await (select(
+        transactions,
+      )..where((row) => row.id.equals(id))).getSingleOrNull();
+      final type = data.type.present ? data.type.value : existing?.type;
+      final amount = data.amount.present ? data.amount.value : existing?.amount;
+      if (type == null || amount == null) {
+        throw ArgumentError('A transação precisa informar tipo e valor.');
+      }
+      if (existing?.type == kIncome) {
+        final allocatedRow = await customSelect(
+          'SELECT COALESCE(SUM(amount), 0) AS total FROM funding_allocations '
+          'WHERE income_transaction_id = ? AND deleted_at IS NULL',
+          variables: [Variable.withString(id)],
+          readsFrom: {fundingAllocations},
+        ).getSingle();
+        final allocated = allocatedRow.read<int>('total');
+        if (type != kIncome && allocated > 0) {
+          throw ArgumentError(
+            'Esta receita já financia despesas. Remova as atribuições antes de mudar o tipo.',
+          );
+        }
+        if (type == kIncome && amount < allocated) {
+          throw ArgumentError(
+            'O valor não pode ficar abaixo dos $allocated centavos já atribuídos a despesas.',
+          );
+        }
+      }
+      final incomeSourceId = data.incomeSourceId.present
+          ? data.incomeSourceId.value
+          : existing?.incomeSourceId;
+      if (incomeSourceId != null) {
+        if (type != kIncome) {
+          throw ArgumentError('Somente uma receita pode ter fonte de renda.');
+        }
+        final source =
+            await (select(incomeSources)..where(
+                  (row) =>
+                      row.id.equals(incomeSourceId) & row.deletedAt.isNull(),
+                ))
+                .getSingleOrNull();
+        if (source == null) {
+          throw ArgumentError('A fonte selecionada não está disponível.');
+        }
+      }
+      if (allocations.isNotEmpty && type != kExpense) {
+        throw ArgumentError(
+          'Somente despesas podem receber origem de recursos.',
+        );
+      }
+      if (receiptAttachment != null) {
+        if (receiptAttachment.imageBytes.isEmpty) {
+          throw ArgumentError('A imagem do recibo está vazia.');
+        }
+        if (receiptAttachment.imageBytes.length > maxReceiptAttachmentBytes) {
+          throw ArgumentError('A foto deve ter no máximo 8 MB.');
+        }
+      }
+
+      final sourceIds = allocations
+          .map((item) => item.incomeTransactionId)
+          .toSet();
+      if (sourceIds.length != allocations.length) {
+        throw ArgumentError(
+          'Cada receita pode aparecer uma única vez no gasto.',
+        );
+      }
+      if (allocations.any((item) => item.amount <= 0)) {
+        throw ArgumentError('Cada parte da origem precisa ser maior que zero.');
+      }
+      if (allocations.isNotEmpty &&
+          allocations.fold<int>(0, (sum, item) => sum + item.amount) !=
+              amount) {
+        throw ArgumentError(
+          'As origens precisam somar exatamente o valor da despesa.',
+        );
+      }
+
+      for (final item in allocations) {
+        final available = await availableFundingCents(
+          item.incomeTransactionId,
+          excludingExpenseTransactionId: id,
+        );
+        if (available < item.amount) {
+          throw ArgumentError(
+            'A receita selecionada não tem saldo de origem suficiente. Disponível: $available centavos.',
+          );
+        }
+      }
+
+      await into(transactions).insertOnConflictUpdate(
+        data.copyWith(id: Value(id), updatedAt: Value(now)),
+      );
+
+      if (removeReceiptAttachment) {
+        await (delete(
+          receiptAttachments,
+        )..where((row) => row.transactionId.equals(id))).go();
+      }
+      if (receiptAttachment != null) {
+        await into(receiptAttachments).insertOnConflictUpdate(
+          ReceiptAttachmentsCompanion.insert(
+            transactionId: id,
+            imageBytes: receiptAttachment.imageBytes,
+            mimeType: Value(receiptAttachment.mimeType),
+            createdAt: Value(now),
+          ),
+        );
+      }
+
+      final currentRows = await (select(
+        fundingAllocations,
+      )..where((row) => row.expenseTransactionId.equals(id))).get();
+      final desiredIds = {
+        for (final item in allocations) '$id::${item.incomeTransactionId}',
+      };
+      for (final row in currentRows) {
+        if (!desiredIds.contains(row.id) && row.deletedAt == null) {
+          await (update(
+            fundingAllocations,
+          )..where((t) => t.id.equals(row.id))).write(
+            FundingAllocationsCompanion(
+              deletedAt: Value(now),
+              updatedAt: Value(now),
+            ),
+          );
+        }
+      }
+      for (final item in allocations) {
+        final allocationId = '$id::${item.incomeTransactionId}';
+        await into(fundingAllocations).insertOnConflictUpdate(
+          FundingAllocationsCompanion.insert(
+            id: allocationId,
+            expenseTransactionId: id,
+            incomeTransactionId: item.incomeTransactionId,
+            amount: item.amount,
+            createdAt: Value(
+              currentRows
+                      .where((row) => row.id == allocationId)
+                      .firstOrNull
+                      ?.createdAt ??
+                  now,
+            ),
+            updatedAt: Value(now),
+            deletedAt: const Value(null),
+          ),
+        );
+      }
+    });
+  }
+
+  Stream<ReceiptAttachment?> watchReceiptAttachment(String transactionId) =>
+      (select(receiptAttachments)
+            ..where((row) => row.transactionId.equals(transactionId)))
+          .watchSingleOrNull();
+
   // ---------------------------------------------------------------- trash
 
   /// Transações apagadas (soft delete), para recuperação na lixeira.
@@ -749,11 +1151,21 @@ class AppDatabase extends _$AppDatabase {
   );
 
   /// Exclui definitivamente uma linha (não pode ser desfeito).
-  Future<void> purgeRow(String table, String id) => customUpdate(
-    'DELETE FROM $table WHERE id = ?',
-    variables: [Variable.withString(id)],
-    updates: {allTables.firstWhere((t) => t.actualTableName == table)},
-  );
+  Future<void> purgeRow(String table, String id) async {
+    final target = allTables.firstWhere((row) => row.actualTableName == table);
+    await transaction(() async {
+      if (target == transactions) {
+        await (delete(
+          receiptAttachments,
+        )..where((row) => row.transactionId.equals(id))).go();
+      }
+      await customUpdate(
+        'DELETE FROM ${target.actualTableName} WHERE id = ?',
+        variables: [Variable.withString(id)],
+        updates: {target},
+      );
+    });
+  }
 
   /// Descrições já usadas (para sugestão e agrupamento por loja).
   Future<List<String>> recentDescriptions(String type, {int limit = 8}) async {
@@ -785,6 +1197,124 @@ class AppDatabase extends _$AppDatabase {
         Variable.withDateTime(to),
       ],
       readsFrom: {transactions},
+    ).getSingle();
+    return result.read<int>('total');
+  }
+
+  Future<
+    List<
+      ({
+        String incomeTransactionId,
+        String? incomeSourceId,
+        String label,
+        int amount,
+      })
+    >
+  >
+  fundingBreakdown({required DateTime from, required DateTime to}) async {
+    final rows = await customSelect(
+      'SELECT income.id AS source_id, income.income_source_id AS named_source_id, '
+      "COALESCE(income_source.name, NULLIF(income.description, ''), income_category.name, 'Receita sem descrição') AS source_label, "
+      'SUM(allocations.amount) AS allocated '
+      'FROM funding_allocations allocations '
+      'JOIN transactions expenses '
+      'ON expenses.id = allocations.expense_transaction_id '
+      'JOIN transactions income '
+      'ON income.id = allocations.income_transaction_id '
+      'LEFT JOIN income_sources income_source ON income_source.id = income.income_source_id AND income_source.deleted_at IS NULL '
+      'LEFT JOIN categories income_category ON income_category.id = income.category_id '
+      'WHERE allocations.deleted_at IS NULL AND expenses.deleted_at IS NULL '
+      'AND expenses.type = ? AND expenses.date >= ? AND expenses.date <= ? '
+      'GROUP BY income.id, income.income_source_id, source_label ORDER BY allocated DESC, source_label',
+      variables: [
+        Variable.withString(kExpense),
+        Variable.withDateTime(from),
+        Variable.withDateTime(to),
+      ],
+      readsFrom: {fundingAllocations, transactions, categories, incomeSources},
+    ).get();
+    return [
+      for (final row in rows)
+        (
+          incomeTransactionId: row.read<String>('source_id'),
+          incomeSourceId: row.read<String?>('named_source_id'),
+          label: row.read<String>('source_label'),
+          amount: row.read<int>('allocated'),
+        ),
+    ];
+  }
+
+  Future<List<({String sourceId, String label, int received, int attributed})>>
+  incomeSourceSummary({required DateTime from, required DateTime to}) async {
+    final receivedRows =
+        await (select(transactions)..where(
+              (row) =>
+                  row.deletedAt.isNull() &
+                  row.type.equals(kIncome) &
+                  row.incomeSourceId.isNotNull() &
+                  row.date.isBetweenValues(from, to),
+            ))
+            .get();
+    final receivedBySource = <String, int>{};
+    for (final row in receivedRows) {
+      final sourceId = row.incomeSourceId;
+      if (sourceId != null) {
+        receivedBySource.update(
+          sourceId,
+          (total) => total + row.amount,
+          ifAbsent: () => row.amount,
+        );
+      }
+    }
+
+    final attributedBySource = <String, int>{};
+    for (final row in await fundingBreakdown(from: from, to: to)) {
+      final sourceId = row.incomeSourceId;
+      if (sourceId != null) {
+        attributedBySource.update(
+          sourceId,
+          (total) => total + row.amount,
+          ifAbsent: () => row.amount,
+        );
+      }
+    }
+
+    final sources =
+        await (select(incomeSources)
+              ..where((row) => row.deletedAt.isNull())
+              ..orderBy([(row) => OrderingTerm.asc(row.name)]))
+            .get();
+    return [
+      for (final source in sources)
+        if ((receivedBySource[source.id] ?? 0) > 0 ||
+            (attributedBySource[source.id] ?? 0) > 0)
+          (
+            sourceId: source.id,
+            label: source.name,
+            received: receivedBySource[source.id] ?? 0,
+            attributed: attributedBySource[source.id] ?? 0,
+          ),
+    ];
+  }
+
+  Future<int> unallocatedExpenseCents({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final result = await customSelect(
+      'SELECT COALESCE(SUM(expenses.amount - COALESCE(allocated.total, 0)), 0) AS total '
+      'FROM transactions expenses '
+      'LEFT JOIN (SELECT expense_transaction_id, SUM(amount) AS total '
+      'FROM funding_allocations WHERE deleted_at IS NULL GROUP BY expense_transaction_id) allocated '
+      'ON allocated.expense_transaction_id = expenses.id '
+      'WHERE expenses.deleted_at IS NULL AND expenses.type = ? '
+      'AND expenses.date >= ? AND expenses.date <= ?',
+      variables: [
+        Variable.withString(kExpense),
+        Variable.withDateTime(from),
+        Variable.withDateTime(to),
+      ],
+      readsFrom: {fundingAllocations, transactions},
     ).getSingle();
     return result.read<int>('total');
   }
@@ -1799,11 +2329,14 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> clearAllData() async {
     await delete(settings).go();
+    await delete(fundingAllocations).go();
     await delete(goalContributions).go();
     await delete(goals).go();
     await delete(budgets).go();
     await delete(recurringRules).go();
+    await delete(receiptAttachments).go();
     await delete(transactions).go();
+    await delete(incomeSources).go();
     await delete(categories).go();
     await delete(accounts).go();
     await customStatement('DELETE FROM purchase_parcels');

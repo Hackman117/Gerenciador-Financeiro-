@@ -9,14 +9,15 @@ import '../../data/providers.dart';
 import '../../ui/common.dart';
 
 String accountTypeLabel(String type) => switch (type) {
-      'checking' => 'Conta corrente',
-      'savings' => 'Poupança',
-      'cash' => 'Dinheiro',
-      'credit' => 'Cartão de crédito',
-      'investment' => 'Investimento',
-      'digital' => 'Conta digital',
-      _ => 'Carteira',
-    };
+  'checking' => 'Conta corrente',
+  'savings' => 'Poupança',
+  'cash' => 'Dinheiro',
+  'credit' => 'Cartão de crédito',
+  'investment' => 'Investimento',
+  'digital' => 'Conta digital',
+  'benefit' => 'Conta de benefício',
+  _ => 'Carteira',
+};
 
 class AccountsScreen extends ConsumerWidget {
   const AccountsScreen({super.key});
@@ -46,7 +47,8 @@ class AccountsScreen extends ConsumerWidget {
               const EmptyState(
                 icon: Icons.account_balance_wallet_rounded,
                 title: 'Nenhuma conta',
-                subtitle: 'Crie sua primeira conta: dinheiro, banco ou carteira.',
+                subtitle:
+                    'Crie sua primeira conta: dinheiro, banco ou carteira.',
               ),
             for (var i = 0; i < active.length; i++)
               Padding(
@@ -56,8 +58,9 @@ class AccountsScreen extends ConsumerWidget {
                   account: active[i],
                   index: i,
                   onTap: () => _openDetail(context, active[i]),
-                  onSetDefault: () =>
-                      ref.read(databaseProvider).setDefaultAccount(active[i].id),
+                  onSetDefault: () => ref
+                      .read(databaseProvider)
+                      .setDefaultAccount(active[i].id),
                 ),
               ),
             if (archivedList.isNotEmpty) ...[
@@ -73,7 +76,8 @@ class AccountsScreen extends ConsumerWidget {
                       await ref
                           .read(databaseProvider)
                           .setAccountArchived(account.id, archived: false);
-                      if (context.mounted) showAppSnack(context, 'Conta reativada');
+                      if (context.mounted)
+                        showAppSnack(context, 'Conta reativada');
                     },
                   ),
                 ),
@@ -92,11 +96,12 @@ class AccountsScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _showEditor(BuildContext context, WidgetRef ref, {Account? account}) async {
-    await showAppSheet<String>(
-      context,
-      _AccountEditorSheet(account: account),
-    );
+  Future<void> _showEditor(
+    BuildContext context,
+    WidgetRef ref, {
+    Account? account,
+  }) async {
+    await showAppSheet<String>(context, _AccountEditorSheet(account: account));
   }
 }
 
@@ -119,10 +124,16 @@ class AccountDetailScreen extends ConsumerWidget {
   Future<void> _toggleArchived(BuildContext context, WidgetRef ref) async {
     final a = account;
     if (!a.archived && a.isDefault) {
-      showAppSnack(context, 'Defina outra conta como padrão antes de desativar.', error: true);
+      showAppSnack(
+        context,
+        'Defina outra conta como padrão antes de desativar.',
+        error: true,
+      );
       return;
     }
-    await ref.read(databaseProvider).setAccountArchived(a.id, archived: !a.archived);
+    await ref
+        .read(databaseProvider)
+        .setAccountArchived(a.id, archived: !a.archived);
     if (!context.mounted) return;
     Navigator.of(context).pop();
     showAppSnack(context, a.archived ? 'Conta reativada' : 'Conta desativada');
@@ -130,7 +141,8 @@ class AccountDetailScreen extends ConsumerWidget {
 
   Future<void> _setDefault(BuildContext context, WidgetRef ref) async {
     await ref.read(databaseProvider).setDefaultAccount(account.id);
-    if (context.mounted) showAppSnack(context, 'Conta definida como padrão das transações');
+    if (context.mounted)
+      showAppSnack(context, 'Conta definida como padrão das transações');
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
@@ -156,7 +168,9 @@ class AccountDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final current = ref.watch(accountByIdProvider(account.id)).value ?? account;
-    final balance = ref.watch(accountBalanceProvider(account.id)).value ?? current.initialBalance;
+    final balance =
+        ref.watch(accountBalanceProvider(account.id)).value ??
+        current.initialBalance;
     final color = Color(current.color);
 
     return Scaffold(
@@ -192,18 +206,32 @@ class AccountDetailScreen extends ConsumerWidget {
                     color: color.withValues(alpha: .12),
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Icon(AccountIcons.byType(current.type), size: 26, color: color),
+                  child: Icon(
+                    AccountIcons.byType(current.type),
+                    size: 26,
+                    color: color,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(current.name,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+                      Text(
+                        current.name,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 18,
+                        ),
+                      ),
                       const SizedBox(height: 4),
-                      Text(accountTypeLabel(current.type),
-                          style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+                      Text(
+                        accountTypeLabel(current.type),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -226,20 +254,37 @@ class AccountDetailScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Saldo atual',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant)),
+                Text(
+                  'Saldo atual',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
                 const SizedBox(height: 6),
-                Text(Formats.money(balance),
-                    key: const ValueKey('account_detail_balance'),
-                    style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
+                Text(
+                  Formats.money(balance),
+                  key: const ValueKey('account_detail_balance'),
+                  style: const TextStyle(
+                    fontSize: 30,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const Divider(height: 26),
                 Row(
                   children: [
                     Expanded(
-                      child: _Stat(label: 'Saldo inicial', value: Formats.money(current.initialBalance)),
+                      child: _Stat(
+                        label: 'Saldo inicial',
+                        value: Formats.money(current.initialBalance),
+                      ),
                     ),
                     Expanded(
-                      child: _Stat(label: 'Variação', value: Formats.money(balance - current.initialBalance)),
+                      child: _Stat(
+                        label: 'Variação',
+                        value: Formats.money(balance - current.initialBalance),
+                      ),
                     ),
                   ],
                 ),
@@ -317,8 +362,14 @@ class _Chip extends StatelessWidget {
         color: color.withValues(alpha: .14),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(label,
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color)),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
     );
   }
 }
@@ -335,10 +386,19 @@ class _Stat extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
         const SizedBox(height: 4),
-        Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+        Text(
+          value,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+        ),
       ],
     );
   }
@@ -359,7 +419,9 @@ class _AccountBalanceCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final color = Color(AppColors.accountColors[index % AppColors.accountColors.length]);
+    final color = Color(
+      AppColors.accountColors[index % AppColors.accountColors.length],
+    );
     final balance = ref.watch(accountBalanceProvider(account.id)).value ?? 0;
     final isDefault = account.isDefault;
 
@@ -375,7 +437,11 @@ class _AccountBalanceCard extends ConsumerWidget {
               color: color.withValues(alpha: .12),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Icon(AccountIcons.byType(account.type), size: 22, color: color),
+            child: Icon(
+              AccountIcons.byType(account.type),
+              size: 22,
+              color: color,
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -385,20 +451,38 @@ class _AccountBalanceCard extends ConsumerWidget {
                 Row(
                   children: [
                     Flexible(
-                      child: Text(account.name,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                      child: Text(
+                        account.name,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
+                      ),
                     ),
                     if (isDefault) ...[
                       const SizedBox(width: 6),
-                      const Icon(Icons.star_rounded, size: 16, color: AppColors.warning),
-                      const Text('Padrão',
-                          style: TextStyle(fontSize: 11, color: AppColors.warning, fontWeight: FontWeight.w600)),
+                      const Icon(
+                        Icons.star_rounded,
+                        size: 16,
+                        color: AppColors.warning,
+                      ),
+                      const Text(
+                        'Padrão',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.warning,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ],
                   ],
                 ),
                 Text(
                   accountTypeLabel(account.type),
-                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -406,15 +490,26 @@ class _AccountBalanceCard extends ConsumerWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(Formats.money(balance),
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              Text(
+                Formats.money(balance),
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               if (!isDefault)
                 InkWell(
                   onTap: onSetDefault,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Text('Definir como padrão',
-                        style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
+                    child: Text(
+                      'Definir como padrão',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 )
               else
@@ -448,17 +543,29 @@ class _ArchivedTile extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
         children: [
-          Icon(Icons.account_balance_wallet_outlined, size: 22, color: scheme.onSurfaceVariant),
+          Icon(
+            Icons.account_balance_wallet_outlined,
+            size: 22,
+            color: scheme.onSurfaceVariant,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(account.name,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                Text(
+                  account.name,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                  ),
+                ),
                 Text(
                   'Desativada • ${Formats.money(balance)}',
-                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -480,7 +587,8 @@ class _AccountEditorSheet extends ConsumerStatefulWidget {
   const _AccountEditorSheet({this.account});
 
   @override
-  ConsumerState<_AccountEditorSheet> createState() => _AccountEditorSheetState();
+  ConsumerState<_AccountEditorSheet> createState() =>
+      _AccountEditorSheetState();
 }
 
 class _AccountEditorSheetState extends ConsumerState<_AccountEditorSheet> {
@@ -536,26 +644,36 @@ class _AccountEditorSheetState extends ConsumerState<_AccountEditorSheet> {
     );
     if (!mounted) return;
     Navigator.of(context).pop('saved');
-    showAppSnack(context, widget.account == null ? 'Conta criada' : 'Conta atualizada');
+    showAppSnack(
+      context,
+      widget.account == null ? 'Conta criada' : 'Conta atualizada',
+    );
   }
 
   String _typeIcon() => switch (_type) {
-        'cash' => 'wallet',
-        'credit' => 'credit',
-        'investment' => 'investment',
-        'savings' => 'savings',
-        'digital' => 'digital',
-        _ => 'bank',
-      };
+    'cash' => 'wallet',
+    'credit' => 'credit',
+    'investment' => 'investment',
+    'savings' => 'savings',
+    'digital' => 'digital',
+    'benefit' => 'benefit',
+    _ => 'bank',
+  };
 
   Future<void> _toggleArchived() async {
     final a = widget.account;
     if (a == null) return;
     if (!a.archived && a.isDefault) {
-      showAppSnack(context, 'Defina outra conta como padrão antes de desativar.', error: true);
+      showAppSnack(
+        context,
+        'Defina outra conta como padrão antes de desativar.',
+        error: true,
+      );
       return;
     }
-    await ref.read(databaseProvider).setAccountArchived(a.id, archived: !a.archived);
+    await ref
+        .read(databaseProvider)
+        .setAccountArchived(a.id, archived: !a.archived);
     if (!mounted) return;
     Navigator.of(context).pop(a.archived ? 'unarchived' : 'archived');
     showAppSnack(context, a.archived ? 'Conta reativada' : 'Conta desativada');
@@ -595,8 +713,13 @@ class _AccountEditorSheetState extends ConsumerState<_AccountEditorSheet> {
         children: [
           Row(
             children: [
-              Text(isEdit ? 'Editar conta' : 'Nova conta',
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              Text(
+                isEdit ? 'Editar conta' : 'Nova conta',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               const Spacer(),
               if (isEdit)
                 IconButton(
@@ -611,7 +734,10 @@ class _AccountEditorSheetState extends ConsumerState<_AccountEditorSheet> {
             key: const ValueKey('account_name'),
             controller: _name,
             autofocus: !isEdit,
-            decoration: const InputDecoration(labelText: 'Nome', hintText: 'Ex.: Nubank, Carteira, Poupança...'),
+            decoration: const InputDecoration(
+              labelText: 'Nome',
+              hintText: 'Ex.: Nubank, Carteira, Poupança...',
+            ),
           ),
           const SizedBox(height: 14),
           MoneyField(
@@ -625,18 +751,38 @@ class _AccountEditorSheetState extends ConsumerState<_AccountEditorSheet> {
             initialValue: _type,
             decoration: const InputDecoration(labelText: 'Tipo'),
             items: const [
-              DropdownMenuItem(value: 'checking', child: Text('Conta corrente')),
+              DropdownMenuItem(
+                value: 'checking',
+                child: Text('Conta corrente'),
+              ),
               DropdownMenuItem(value: 'savings', child: Text('Poupança')),
               DropdownMenuItem(value: 'cash', child: Text('Dinheiro')),
-              DropdownMenuItem(value: 'credit', child: Text('Cartão de crédito')),
-              DropdownMenuItem(value: 'investment', child: Text('Investimento')),
+              DropdownMenuItem(
+                value: 'credit',
+                child: Text('Cartão de crédito'),
+              ),
+              DropdownMenuItem(
+                value: 'investment',
+                child: Text('Investimento'),
+              ),
               DropdownMenuItem(value: 'digital', child: Text('Conta digital')),
+              DropdownMenuItem(
+                value: 'benefit',
+                child: Text('Conta de benefício'),
+              ),
               DropdownMenuItem(value: 'wallet', child: Text('Carteira')),
             ],
             onChanged: (v) => setState(() => _type = v ?? 'checking'),
           ),
           const SizedBox(height: 14),
-          Text('Cor', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant, fontWeight: FontWeight.w700)),
+          Text(
+            'Cor',
+            style: TextStyle(
+              fontSize: 12,
+              color: scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 10,
@@ -657,14 +803,21 @@ class _AccountEditorSheetState extends ConsumerState<_AccountEditorSheet> {
                           : null,
                     ),
                     child: _color == color
-                        ? const Icon(Icons.check_rounded, color: Colors.white, size: 20)
+                        ? const Icon(
+                            Icons.check_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          )
                         : null,
                   ),
                 ),
             ],
           ),
           const SizedBox(height: 20),
-          FilledButton(onPressed: _save, child: Text(isEdit ? 'Salvar' : 'Criar conta')),
+          FilledButton(
+            onPressed: _save,
+            child: Text(isEdit ? 'Salvar' : 'Criar conta'),
+          ),
           if (isEdit && isArchived) ...[
             const SizedBox(height: 10),
             OutlinedButton.icon(
@@ -676,10 +829,15 @@ class _AccountEditorSheetState extends ConsumerState<_AccountEditorSheet> {
             const SizedBox(height: 10),
             OutlinedButton.icon(
               onPressed: () async {
-                await ref.read(databaseProvider).setDefaultAccount(widget.account!.id);
+                await ref
+                    .read(databaseProvider)
+                    .setDefaultAccount(widget.account!.id);
                 if (context.mounted) {
                   Navigator.of(context).pop('saved');
-                  showAppSnack(context, 'Conta definida como padrão das transações');
+                  showAppSnack(
+                    context,
+                    'Conta definida como padrão das transações',
+                  );
                 }
               },
               icon: const Icon(Icons.star_outline_rounded),
@@ -699,8 +857,10 @@ class _AccountEditorSheetState extends ConsumerState<_AccountEditorSheet> {
                 children: [
                   Icon(Icons.star_rounded, color: AppColors.warning, size: 18),
                   SizedBox(width: 6),
-                  Text('Conta padrão definida',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  Text(
+                    'Conta padrão definida',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ],
               ),
             ),

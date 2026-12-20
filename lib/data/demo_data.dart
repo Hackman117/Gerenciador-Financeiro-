@@ -41,6 +41,30 @@ abstract final class DemoData {
     );
     categories['Pets'] = pets;
 
+    final benefits = newId();
+    await db.upsertCategory(
+      CategoriesCompanion.insert(
+        id: benefits,
+        name: 'Benefícios',
+        type: kIncome,
+        icon: const Value('volunteer_activism'),
+        color: const Value(0xFF16A34A),
+        isDefault: const Value(false),
+      ),
+      id: benefits,
+    );
+    categories['Benefícios'] = benefits;
+
+    final incomeSourceIds = <String, String>{};
+    for (final name in [
+      'Salário',
+      'Bolsa Família (exemplo)',
+      'Crédito cesta básica CDL (exemplo)',
+      'Freelance',
+    ]) {
+      incomeSourceIds[name] = (await db.createIncomeSource(name)).id;
+    }
+
     /// ...e uma desativada, para mostrar o estado "desligada" na lista.
     await db.setCategoryActive(categories['Educação']!, active: false);
 
@@ -48,6 +72,7 @@ abstract final class DemoData {
     final wallet = newId();
     final savings = newId();
     final cardAccount = newId();
+    final benefitAccount = newId();
     final oldAccount = newId();
 
     await db.batch((b) {
@@ -81,6 +106,12 @@ abstract final class DemoData {
           color: const Value(0xFF7C3AED),
         ),
         AccountsCompanion.insert(
+          id: benefitAccount,
+          name: 'Cartão cesta básica CDL',
+          type: const Value('benefit'),
+          color: const Value(0xFF16A34A),
+        ),
+        AccountsCompanion.insert(
           id: oldAccount,
           name: 'Conta antiga',
           type: const Value('checking'),
@@ -101,6 +132,7 @@ abstract final class DemoData {
       String? toAccountId,
       String description = '',
       String notes = '',
+      String? incomeSource,
     }) async {
       final id = newId();
       transactions.add(
@@ -114,6 +146,9 @@ abstract final class DemoData {
           toAccountId: Value(toAccountId),
           description: Value(description),
           notes: Value(notes),
+          incomeSourceId: Value(
+            incomeSource == null ? null : incomeSourceIds[incomeSource],
+          ),
         ),
       );
     }
@@ -137,6 +172,45 @@ abstract final class DemoData {
         date: day(5),
         category: 'Salário',
         description: 'Salário mensal',
+        incomeSource: 'Salário',
+      );
+      await tx(
+        accountId: checking,
+        type: kIncome,
+        amount: 60000,
+        date: day(6),
+        category: 'Benefícios',
+        description: 'Bolsa Família (exemplo)',
+        notes: 'Valor fictício da demonstração, editável no app.',
+        incomeSource: 'Bolsa Família (exemplo)',
+      );
+      await tx(
+        accountId: benefitAccount,
+        type: kIncome,
+        amount: 10000,
+        date: day(6),
+        category: 'Benefícios',
+        description: 'Crédito cesta básica CDL (exemplo)',
+        notes: 'Carga fictícia de R\$ 100 para demonstrar saldo restrito.',
+        incomeSource: 'Crédito cesta básica CDL (exemplo)',
+      );
+      await tx(
+        accountId: benefitAccount,
+        type: kExpense,
+        amount: 3250,
+        date: day(11),
+        category: 'Alimentação',
+        description: 'Compra de alimentos pelo benefício CDL',
+        notes: 'Gasto fictício no saldo CDL',
+      );
+      await tx(
+        accountId: benefitAccount,
+        type: kExpense,
+        amount: 1800,
+        date: day(19),
+        category: 'Alimentação',
+        description: 'Compra no mercado pelo benefício CDL',
+        notes: 'Gasto fictício no saldo CDL',
       );
       await tx(
         accountId: checking,
@@ -229,6 +303,7 @@ abstract final class DemoData {
         category: 'Freelance',
         description: 'Projeto extra',
         notes: 'Site novo do cliente',
+        incomeSource: 'Freelance',
       );
       await tx(
         accountId: checking,
@@ -236,7 +311,8 @@ abstract final class DemoData {
         amount: 70000,
         date: day(7),
         toAccountId: savings,
-        description: 'Transferência para a poupança',
+        description: 'Pix para a poupança',
+        notes: 'Transferência entre contas próprias; não é renda nem despesa.',
       );
       await tx(
         accountId: checking,
@@ -244,7 +320,8 @@ abstract final class DemoData {
         amount: 120000,
         date: day(9),
         toAccountId: wallet,
-        description: 'Saque para a carteira',
+        description: 'Pix para a carteira',
+        notes: 'Exemplo fictício de movimentação entre contas próprias.',
       );
     }
 
@@ -262,6 +339,42 @@ abstract final class DemoData {
 
     // Um único lote evita centenas de mensagens serializadas com o worker WASM.
     await db.batch((b) => b.insertAll(db.transactions, transactions));
+
+    final demoRows = await db.watchTransactions(limit: 1000).first;
+    final incomeSources = {
+      for (final row in demoRows.where((row) => row.type == kIncome))
+        '${row.description}/${Formats.monthKey(row.date)}': row,
+    };
+    final fundingAllocations = <FundingAllocationsCompanion>[];
+    for (final expense in demoRows.where((row) => row.type == kExpense)) {
+      final sourceDescription = switch (expense.description) {
+        'Compra de alimentos pelo benefício CDL' ||
+        'Compra no mercado pelo benefício CDL' =>
+          'Crédito cesta básica CDL (exemplo)',
+        'Feira livre' || 'Cinema' => 'Bolsa Família (exemplo)',
+        'Aluguel' ||
+        'Supermercado do mês' ||
+        'Luz, água e internet' ||
+        'Streaming' ||
+        'Petshop' => 'Salário mensal',
+        _ => null,
+      };
+      if (sourceDescription == null) continue;
+      final source =
+          incomeSources['$sourceDescription/${Formats.monthKey(expense.date)}'];
+      if (source == null) continue;
+      fundingAllocations.add(
+        FundingAllocationsCompanion.insert(
+          id: '${expense.id}::${source.id}',
+          expenseTransactionId: expense.id,
+          incomeTransactionId: source.id,
+          amount: expense.amount,
+        ),
+      );
+    }
+    await db.batch(
+      (batch) => batch.insertAll(db.fundingAllocations, fundingAllocations),
+    );
 
     final monthKey = Formats.monthKey(now);
     await db.batch((b) {
@@ -483,6 +596,26 @@ abstract final class DemoData {
       totalAmount: 8990,
       installmentCount: 1,
       purchaseDate: DateTime(now.year, now.month - 1, 13),
+    );
+
+    final secondCard = newId();
+    await db.saveCreditCard(
+      id: secondCard,
+      name: 'Cartão Inter',
+      accountId: cardAccount,
+      creditLimit: 250000,
+      closingDay: 12,
+      dueDay: 20,
+      color: 0xFFF97316,
+    );
+    await db.savePurchase(
+      id: newId(),
+      creditCardId: secondCard,
+      categoryId: categories['Compras'],
+      establishment: 'Mercado Livre',
+      totalAmount: 8990,
+      installmentCount: 1,
+      purchaseDate: DateTime(now.year, now.month - 1, 17),
     );
 
     /// Parcelas vencidas já pagas (a última quita a compra) e o restante em

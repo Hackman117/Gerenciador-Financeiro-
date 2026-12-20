@@ -36,7 +36,9 @@ const List<String> syncTables = [
   'accounts',
   'categories',
   'subcategories',
+  'income_sources',
   'transactions',
+  'funding_allocations',
   'recurring_rules',
   'budgets',
   'goals',
@@ -305,6 +307,16 @@ class SupabaseService implements SyncTransport {
             updatedAt: Value(_dateOrNow(row['updated_at'])),
           ),
         );
+      case 'income_sources':
+        await db.upsertIncomeSourceFromRemote(
+          IncomeSourcesCompanion(
+            id: Value(id),
+            name: Value(row['name'] as String? ?? 'Fonte de renda'),
+            createdAt: Value(_dateOrNow(row['created_at'])),
+            updatedAt: Value(_dateOrNow(row['updated_at'])),
+            deletedAt: Value(_maybeDate(row['deleted_at'])),
+          ),
+        );
       case 'transactions':
         await db.upsertTransactionFromRemote(
           TransactionsCompanion(
@@ -313,6 +325,7 @@ class SupabaseService implements SyncTransport {
             toAccountId: Value(row['to_account_id'] as String?),
             categoryId: Value(row['category_id'] as String?),
             subcategoryId: Value(row['subcategory_id'] as String?),
+            incomeSourceId: Value(row['income_source_id'] as String?),
             type: Value(row['type'] as String? ?? kExpense),
             amount: Value(row['amount'] as int? ?? 0),
             description: Value(row['description'] as String? ?? ''),
@@ -322,6 +335,22 @@ class SupabaseService implements SyncTransport {
             status: Value(row['status'] as String? ?? 'posted'),
             createdAt: Value(_dateOrNow(row['created_at'])),
             updatedAt: Value(_dateOrNow(row['updated_at'])),
+          ),
+        );
+      case 'funding_allocations':
+        await db.upsertFundingAllocationFromRemote(
+          FundingAllocationsCompanion(
+            id: Value(id),
+            expenseTransactionId: Value(
+              row['expense_transaction_id'] as String? ?? '',
+            ),
+            incomeTransactionId: Value(
+              row['income_transaction_id'] as String? ?? '',
+            ),
+            amount: Value(row['amount'] as int? ?? 0),
+            createdAt: Value(_dateOrNow(row['created_at'])),
+            updatedAt: Value(_dateOrNow(row['updated_at'])),
+            deletedAt: Value(_maybeDate(row['deleted_at'])),
           ),
         );
       case 'recurring_rules':

@@ -6,19 +6,21 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 
 - **App / primeira abertura:** o debug do Flutter no Edge falhou ao conectar o cliente de depuração por WebSocket, deixando recursos Dart em `ERR_CONNECTION_REFUSED`. O build web release servido em `http://localhost:8766` abriu o FinaMind; o painel foi visto e a demonstração foi carregada e encerrada visualmente.
 - **Inicialização:** `main()` agora mostra uma tela de progresso antes de aguardar locale e banco. Após 30 segundos ou erro, oferece mensagem e nova tentativa. Isso evita uma página branca silenciosa, mas o defeito específico do servidor de debug/WebSocket continua sendo investigado. O Drift web ainda usa `sqlite3.wasm`/`drift_worker.js`.
-- **Testes:** `flutter test --no-pub` passou com **159 testes, 0 falhas**; após a proteção visual da sincronização demo, `test/screens_smoke_test.dart` passou com **12 testes, 0 falhas**. `flutter analyze --no-pub` encontrou **52 itens informativos/deprecation, sem erros**. Cobertura estrutural continua **não medida**.
-- **Código:** `lib/data/database.dart` concentra schema e operações de muitas áreas; tabelas de cartão usam SQL fora do schema Drift.
+- **Testes:** após a migração v6, foto local e limpeza explícita do anexo no purge, a suíte completa passou com **206 testes, 0 falhas**. O harness de migração ainda emite aviso Drift sobre múltiplas instâncias em memória; os casos concluem. Flutter 3.50.3 / Dart 3.14.3 disponível em `E:\dev\flutter`. Linha de base estrutural anterior: 52,54% (não é cobertura de regras).
+- **Código:** `lib/data/database.dart` concentra schema e operações de muitas áreas; tabelas de cartão usam SQL fora do schema Drift. Schema local está na versão 6, com alocações despesa → receita, fontes nomeadas e anexos locais de recibo.
 - **Docs:** a estrutura para regras, arquitetura, testes, inventário, README e tarefas foi criada/adaptada dos projetos vizinhos. O README já aponta os assets WASM/worker presentes em `web/` e não os descreve como ausentes.
 - **Marca/UI:** paleta atual é verde `#0E9F6E` com temas claro/escuro. Logo SVG, favicon, manifest e README usam a identidade FinaMind; a marca ainda não está integrada aos ícones nativos nem ao cabeçalho do app. Capturas reais com dados de demo seguem pendentes.
 - **Segurança do demo:** a demonstração agora usa o banco separado `finamind_demo`; alternar entre demo e perfil real não apaga nem sobrescreve os dados reais. Os exemplos não exigem contas integradas, credenciais ou conexão externa. O demo fica persistido localmente para abrir novamente.
+- **Reabertura do demo:** a escolha do perfil agora é gravada no banco primário. No bootstrap, o app restaura demo somente quando ele estava selecionado e o seed está válido; sair grava perfil real, mantendo exemplos guardados sem reativá-los.
+- **Acesso ao demo:** no perfil vazio, o Panorama agora mostra “Veja o FinaMind em ação” e o botão de carregar demo antes dos gráficos. O botão antigo ao fim da lista permanece como atalho.
 - **Recuperação do dashboard:** a consulta agora tem limite de 20 segundos, mostra mensagem pt-BR e botão “Tentar novamente” em caso de falha/tempo excedido. Teste de widget confirma erro → nova tentativa → painel. Ainda falta identificar e corrigir a causa de qualquer timeout real.
-- **Transferências:** o código já aceita transferência entre contas, conta de origem/destino, valor, data, descrição e notas. Ainda não existe um canal de pagamento PIX separado nem rastreio de origem de renda para despesas.
+- **Transferências:** o código aceita transferência entre contas, origem/destino, valor, data, descrição e notas. O demo as descreve como Pix fictício entre contas próprias. Ainda não há integração bancária Pix.
 
 ## Próxima sequência
 
 ### P0 — abrir e ver o app
 
-- [x] Compilar o build web release; a execução compilou nesta máquina em 19/12/2026.
+- [x] Compilar o build web release; recompilado em 20/12/2026 após a restauração do perfil demo.
 - [x] Confirmar que o servidor local serviu a aplicação e que o Edge mostrou o shell/painel pelo menos uma vez.
 - [x] Reproduzir a espera transitória ao atualizar o Edge: o próximo quadro mostrou o painel; travamento persistente ainda não reproduzido.
 - [ ] Abrir sessão limpa e guardar console/logs do navegador sem ruído de extensão.
@@ -30,9 +32,9 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 
 ### P1 — qualidade e arquitetura
 
-- [x] Validar alterações: suíte completa com 159 testes passou e smoke atualizado das telas passou com 12 testes.
-- [ ] Rodar `flutter test --coverage` e documentar a linha de base real.
-- [ ] Testar migrações de bancos v1/v2 para v3; documentar que cartões são SQL manual e não têm migração de schema versionada pelo Drift.
+- [x] Validar alterações: suíte completa após anexos e purge — 206 testes passaram, 0 falhas. `flutter analyze --no-pub` não mostrou erros de compilação; registrou 58 informações/depreciações, principalmente do Flutter 3.50.3. Cobertura estrutural anterior é 52,54%.
+- [x] Rodar `flutter test --coverage` e documentar a linha de base real; em 20/12/2026, 200 testes passaram e o LCOV registrou 6.170 de 11.744 linhas executáveis (52,54%). Essa medida é estrutural, não prova cobertura de regras de negócio; ver `docs/testing/regra-obrigatoria-de-testes.md`.
+- [ ] Testar migrações de bancos v1/v2; migração v3→v6 tem teste de preservação da transação, novas tabelas e colunas. Documentar que cartões são SQL manual e não têm migração de schema versionada pelo Drift.
 - [ ] Trazer cartões, compras e parcelas para tabelas Drift versionadas com migração aditiva e testes de preservação.
 - [ ] Extrair schema/DAOs por domínio gradualmente, iniciando pelo domínio de transações; preservar API, centavos e transações atômicas.
 - [ ] Medir comportamento offline, Supabase sem credenciais, falha de rede, conflito/last-write-wins e exclusões/restauração.
@@ -51,29 +53,38 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 
 ### P1 — receitas, benefícios e despesas rastreáveis
 
-- [ ] Modelar fontes de receita (ex.: salário e Bolsa Família) sem fixar o valor oficial; registrar cada recebimento com data/valor editável e mostrar totais por mês/origem.
-- [ ] Adicionar saldo/conta de benefício para o cartão cesta básica CDL (valor configurável, R$ 100 como exemplo); registrar cargas, despesas e saldo restante, sem parcela/fatura de crédito.
+- [x] Modelar fontes de receita (ex.: salário e Bolsa Família) sem fixar valor oficial; cada recebimento mantém data/valor editável e os relatórios consolidam mês/período por fonte.
+- [x] Adicionar tipo de conta de benefício (saldo configurável; R$ 100 continua só exemplo), com cargas e compras registradas como receitas/despesas da conta e saldo reativo; não cria limite/fatura de crédito. Teste de widget valida conta CDL, carga de 10000 centavos, gasto de 1250, saldo de 8750 e ausência de cartão de crédito vinculado.
 - [x] Lançar receita/despesa manual com descrição, categoria, data, valor, conta e nota; o editor de transações já cobre esses campos.
-- [ ] Estender o lançamento para salvar também a origem do dinheiro e anexos/comprovantes, sem duplicar o fluxo manual existente.
-- [ ] Ligar despesas a uma ou mais origens de recursos para relatório “para onde foi”; impor que alocações mistas somem exatamente a despesa.
-- [ ] Confirmar se basta identificar transferência já existente como PIX ou se é preciso um campo “meio de pagamento”; preservar origem, destino, nota e regra de que transferência não é renda/despesa.
+- [x] Estender o lançamento para salvar a origem do dinheiro no mesmo fluxo de despesa: uma ou mais receitas, parcela em centavos, soma exata e disponibilidade; origem segue opcional para saldo misturado.
+- [x] Ligar despesas a zero ou mais recebimentos registrados; se houver origem, impor soma exata em centavos, disponibilidade e atomicidade. Testes cobrem duas fontes, edição, exclusão/restauração e valores sem origem.
+- [x] Mostrar no relatório e PDF gastos atribuídos por recebimento e total sem origem; a conta pagadora não é usada para inferir a origem.
+- [x] Criar entidade nomeada de fonte de renda, associar vários recebimentos e consolidar recebidos/gastos atribuídos por fonte no relatório e PDF. Migração Drift v4→v5; teste focado incluído. Migração Supabase versionada, ainda não aplicada em projeto real.
+- [x] Confirmar a semântica de PIX: para transferência manual entre contas próprias, descrição/nota identificam “Pix” sem campo ou integração bancária adicional; preservar origem, destino e exclusão de renda/despesa. Testes de saldo e de realocação total/parcial cobrem a regra; decisão e referência open source estão em `docs/pesquisa-open-source.md`.
 - [ ] Definir tratamento de despesa sem origem e de conta com saldo misturado; não inferir origem pelo nome da conta.
 
 ### P1 — recibo por foto ou texto
 
-- [ ] Aceitar digitação/colagem do texto de um recibo e anexar foto opcional local à despesa.
+- [x] Definir contrato textual: texto colado/manual sugere comércio, data e total revisáveis, funciona no web sem OCR nativo e só é salvo nas observações com escolha explícita.
+- [ ] Definir contrato de resultado OCR revisável para uso futuro em Android/iOS.
+- [ ] Revisar origem, dependências, licença e segurança do `google_mlkit_text_recognition` antes de adotar; candidato atual só declara Android/iOS e não é mantido pelo Google.
+- [x] Aceitar texto colado/digitado no editor de despesa e sugerir comércio/data/valor editáveis; texto bruto só vai às observações se a pessoa marcar a opção e recebe aviso sobre sync.
+- [x] Anexar foto opcional local à despesa sem sincronizá-la por padrão; uma imagem até 8 MB é salva no SQLite junto da transação, exibida ao editar e pode ser removida. Testes cobrem gravação/substituição/remoção, validação e editor; seleção real de câmera/galeria ainda requer aparelho.
 - [ ] Avaliar OCR local no dispositivo como sugestão de estabelecimento, data, total e itens; sempre exigir revisão/confirmar antes de gravar.
-- [ ] Testar parser de texto, fixtures de OCR, edição de campos, valores em centavos, duplicidade, imagem ausente e falha de leitura.
+- [ ] Testar fixtures de OCR, duplicidade, recuperação da seleção quando Android encerra a atividade e fluxo completo em aparelho. Parser, campos revisáveis, persistência de imagem, imagem ausente, limite e falha de picker têm testes locais.
 - [ ] Validar câmera/galeria e OCR real em aparelho; decidir sobre backend OCR só após medir a qualidade local e documentar privacidade/custo.
 
 ### P1 — demonstração que prove o produto
 
 - [x] Substituir o fluxo destrutivo por um banco demo separado; testes confirmam que alternar para demo e voltar preserva o perfil financeiro.
-- [ ] Carregar um demo completo e claramente fictício com fontes de receita, saldo CDL, despesas atribuídas, transferências com nota, dois cartões, metas, orçamento e recorrentes.
-- [ ] Mostrar gráficos populados em Início e Relatórios, além dos saldos e lançamentos nas abas pertinentes.
+- [x] Carregar um demo fictício com Bolsa Família como categoria de renda, carga mensal fictícia CDL de exemplo (R$ 100), compras debitadas da conta CDL, Pix anotado, dois cartões ativos e um arquivado, metas, orçamento e recorrentes. Testes confirmam ledger/saldo positivo e não zerado do benefício.
+- [x] Confirmar por teste de widget e navegador que Início e Relatórios mostram os totais do mês atual; no build correto, ambos exibem R$ 6.200,00 de receita e R$ 4.385,27 de gastos. Contas e Transações também foram conferidas no demo.
 - [x] Preservar isolamento: carregar e sair do demo não modifica os dados reais; teste de providers confirma a separação.
-- [ ] Expandir widget tests para Início, Transações, Contas, Cartões, Relatórios e Configurações no demo, confirmando gráficos/valores visíveis em cada tela.
-- [ ] Adicionar testes de coerência: soma por origem, saldo de benefício, transferência que zera/realoca entre contas e reset idempotente.
+- [x] Persistir a escolha `demo`/`real` e restaurar o perfil ativo no bootstrap; `test/providers_test.dart` cobre seleção ausente, demo selecionado e saída explícita. Pesquisa sobre persistência Riverpod registrada em `docs/pesquisa-open-source.md`; sem nova dependência.
+- [x] Exibir o CTA do demo na primeira dobra do Panorama vazio; teste de widget falhou antes da UI e passou depois da implementação. A escolha e o isolamento do perfil são cobertos no teste de providers.
+- [x] Expandir widget test para Início, Transações, Contas, Cartões, Relatórios e Configurações no demo, confirmando dados visíveis e ausência de exceção de render.
+- [x] Testar soma por origem e parcela não atribuída na demonstração; saldo remanescente CDL e carga idempotente também têm verificações.
+- [x] Testar transferência entre contas com saldo zerado e realocado: transferência integral para carteira zera a origem; realocação parcial para poupança preserva saldo agregado e não vira receita/despesa. Teste focado passou; referência open source registrada em `docs/pesquisa-open-source.md`.
 - [x] Mostrar entrada do demo em Ajustes e botão em telas vazias, sem integração ou credenciais; o perfil demo é isolado do perfil real e a sincronização em nuvem fica indisponível durante o demo.
 
 ## O que já funciona (inventário de código/testes; confirmar visualmente ao iniciar)
@@ -92,7 +103,7 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 - `DemoData.load` prepara cerca de 2 anos de movimentações e dados para contas, gráficos, orçamento, metas, recorrências, compras e categorias.
 - Testes existentes verificam séries semanais/mensais/anuais com receitas e despesas, idempotência, saldos positivos e presença de 2 cartões de crédito + compras parceladas.
 - Um teste de widgets percorre dashboard, transações, orçamentos, metas, recorrências, cartões e categorias personalizadas.
-- Dados demo são independentes de contas conectadas: são exemplos locais fictícios. O carregamento, os gráficos no painel, cartões e a saída para o perfil principal foram vistos no Edge; smoke tests percorrem painel, transações, orçamentos, metas, recorrentes, cartões e categorias. Ainda faltam testes de tela para Relatórios/Contas/Ajustes, benefícios CDL/Bolsa Família, rastreio de origem e recibos. A demonstração contém transferências genéricas, ainda sem identificação/nota PIX consistente. Portanto, a demonstração básica funciona, mas “demo mostra tudo” segue em aberto.
+- Dados demo são independentes de contas conectadas e ficam locais. `DemoData.load` inclui recebimentos fictícios de Bolsa Família, CDL, salário e freelance agrupados em fontes nomeadas, alocações explícitas nas despesas, saldo CDL remanescente, dois cartões ativos + um arquivado, transferências descritas como Pix e registros para relatórios. Testes verificam totais por fonte, atribuídos e sem origem. Falta uma imagem fictícia de recibo no seed demo, além de migrações v1/v2, integração Supabase real e validação em sessão limpa do navegador.
 
 ### Decisão provisória de backend
 
@@ -107,6 +118,6 @@ O inventário acima vem de código e testes existentes. Não é confirmação de
 - [x] Versionar schema/RLS para sincronizar linhas por usuário autenticado e manter anexos de recibo locais.
 - [x] Cobrir retry/idempotência, conflito de timestamp, exclusões e configuração ausente com testes focados.
 - [ ] Executar migração contra projeto Supabase real e validar isolamento entre duas contas, sessões expiradas e reconexão; essa integração remota permanece não verificada.
-- [ ] Revalidar análise estática e build web em ambiente com Flutter disponível. Nesta sessão lutter analyze --no-pub não iniciou porque lutter não está no PATH do checkout de publicação.
+- [ ] Validar plataforma Web/WASM em navegador limpo e Android em aparelho/emulador.
 
-Verificação de código anterior nesta sessão: lutter test --no-pub — 171 testes passaram; os testes focados de startup, providers, telas e sync passaram (28).
+Verificação em 20/12/2026: `flutter test --no-pub --reporter compact` — **206 testes passaram, 0 falhas**. `flutter analyze --no-pub` encontrou **58 informações/depreciações e nenhum erro de compilação** (retorno 1 por informações). O build web release após a introdução do picker compilou; a seleção em navegador/aparelho ainda requer confirmação real.

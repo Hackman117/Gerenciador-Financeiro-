@@ -127,6 +127,10 @@ class LoadDemoButton extends ConsumerWidget {
         final demoDb = ref.read(demoDatabaseProvider);
         await demoDb.ensureDefaultAccount();
         await DemoData.load(demoDb);
+        await ref.read(primaryDatabaseProvider).setSetting(
+          activeDatabaseSelectionKey,
+          'demo',
+        );
         ref.read(activeDatabaseProvider.notifier).state = demoDb;
         if (context.mounted) showAppSnack(context, 'Modo demonstração carregado — explore as abas!');
       },

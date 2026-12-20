@@ -22,16 +22,18 @@ Drift + SQLite local ─── Supabase opcional (auth / sync)
 - Flutter/Dart e Material 3 implementam as telas; `go_router` organiza rotas e proteção de sessão.
 - Riverpod injeta o banco e publica streams/futures para as telas.
 - Drift mantém as tabelas e os DAOs; os valores monetários são inteiros em centavos.
+- `income_sources` mantém fontes de renda nomeadas reutilizáveis; cada receita pode apontar para uma fonte opcional por `income_source_id`. `funding_allocations` liga partes de uma despesa a recebimentos; o banco valida soma exata e disponibilidade. Os relatórios consolidam receita e despesas atribuídas por fonte. O vínculo não é inferido pelo nome da conta.
 - `report_service.dart`, `sync.dart` e os modelos de cartão separam alguns serviços e contratos.
 - O banco é criado no bootstrap antes de `runApp`; `main()` também aguarda a conta padrão. Uma falha ou demora nesse caminho impede qualquer tela de aparecer, então inicialização é uma fronteira crítica.
+- O modo demo usa banco Drift separado. A seleção atual (`demo` ou `real`) fica na configuração do banco primário e o bootstrap restaura o banco escolhido; preservar os dados fictícios não significa reativar o modo após a pessoa sair.
 - Nesta máquina, o Edge já renderizou o shell e uma vez o painel; numa recarga seguinte, o shell continuou e o `dashboardProvider` ficou carregando. A causa permanece aberta entre abertura do Drift/WASM e a cadeia de queries/streams do dashboard; não tratar como falha confirmada de `runApp` sem repetir e capturar evidência limpa.
 - `lib/data/database.dart` concentra schema, migrações, consultas, escrita e regras de várias áreas. As tabelas de cartão são criadas por SQL fora das tabelas Drift. Esse é o maior ponto de acoplamento observado e deve ser desmembrado gradualmente, com testes e migrações preservando dados.
 - A camada `features/` é organizada por tela/aba, mas parte da lógica de domínio vive nos DAOs e providers. Antes de criar uma camada `domain` ampla, extrair primeiro regras puras que tenham contrato claro e reutilização real.
-- Web inclui `sqlite3.wasm` e `drift_worker.js`. Build web de release concluiu em 19/12/2026, mas a recarga visual e persistência após reabrir continuam não confiáveis/não medidas.
+- Web inclui `sqlite3.wasm` e `drift_worker.js`. O build web release após adicionar o picker concluiu em 20/12/2026; a persistência da foto após recarga e câmera/galeria precisam de confirmação em navegador/aparelho.
 
 ## Avaliação: Flutter ou separar web/API/mobile?
 
-**Recomendação inicial: manter Flutter e corrigir a base; não reescrever agora.** O app tem 32 arquivos Dart em `lib/`, 12 arquivos de teste e uma execução recente com 155 testes aprovados. É um produto de tamanho pequeno a médio, não um monólito que exija migração de stack. Separar React/web + backend + mobile aumentaria linguagens, deploys, autenticação, contratos de API, custos operacionais e superfícies de falha; isso é especialmente desfavorável para um app local-first.
+**Recomendação inicial: manter Flutter e corrigir a base; não reescrever agora.** O app tem 35 arquivos Dart em `lib/`, 21 arquivos de teste e uma execução recente com 206 testes aprovados. É um produto de tamanho pequeno a médio, não um monólito que exija migração de stack. Separar React/web + backend + mobile aumentaria linguagens, deploys, autenticação, contratos de API, custos operacionais e superfícies de falha; isso é especialmente desfavorável para um app local-first.
 
 Reavaliar uma separação só se surgir uma necessidade concreta: vários clientes independentes compartilhando regras, colaboração multiusuário em tempo real, APIs públicas, processamento servidor, requisitos de segurança/compliance que não caibam no cliente ou web como produto principal com limitações persistentes de SQLite WASM. Se essa necessidade surgir, primeiro documentar requisitos, protótipo e custo de migração.
 
@@ -42,14 +44,17 @@ O mesmo app Flutter pode gerar APK Android; isso não exige um “backend mobile
 ### Receitas, benefícios e origem dos gastos
 
 - Tratar Bolsa Família como uma **origem/receita registrada por recebimento**; o valor é informado/confirmado no mês. R$ 600 e R$ 690 são exemplos fornecidos pelo usuário, não constantes do app nem promessa de valor oficial.
-- Tratar o cartão de cesta básica CDL como **saldo restrito de benefício** (ex.: crédito de R$ 100), distinto de cartão de crédito com limite, fatura e parcelas. Entradas carregam saldo e compras debitam esse saldo.
-- Para mostrar para onde uma origem de dinheiro foi, uma despesa precisa guardar conta pagadora e origem dos recursos (com divisão opcional entre origens no futuro). Transferências Pix entre contas próprias movimentam saldo sem virar renda ou despesa; a observação/descrição fica ligada à transferência.
+- Tratar o cartão de cesta básica CDL como **conta de benefício** com saldo próprio (ex.: crédito de R$ 100), distinto de cartão de crédito com limite, fatura e parcelas. Cargas e compras são lançamentos da conta; o saldo reativo atualiza quando transações mudam. O tipo identifica a conta, sem declarar que categorias de compra são bloqueadas.
+- A tabela Drift `funding_allocations` liga cada parte opcional de uma despesa a um recebimento de receita. A gravação exige soma exata em centavos quando há atribuições, valida saldo disponível e troca parcelas na mesma transação. Transferências Pix entre contas próprias movimentam saldo sem virar renda ou despesa; a observação/descrição fica ligada à transferência.
 - Não inferir uma origem só pelo nome da conta, nem somar transferências como receita/despesa. Se a pessoa usar um saldo misturado, a tela deve explicar a atribuição manual da origem para os totais não sugerirem uma rastreabilidade bancária que o app não tem.
 - Manter a origem, anexo do recibo e vínculo da transação localmente. Se houver sync, testar política de acesso e exclusão dos anexos separadamente; recibos podem conter dados pessoais.
 
 ### Recibo por foto ou texto
 
-- A primeira versão deve permitir lançamento manual e colar/digitar texto do recibo; OCR pode preencher estabelecimento, data, total e itens como sugestão, com revisão obrigatória antes de salvar.
+- O editor já aceita texto digitado/colado no web e sugere comércio, data e total em centavos através de heurísticas Dart; a pessoa revisa campos e ainda precisa acionar o salvamento da despesa.
+- Texto bruto não vai às observações por padrão. A opção explícita salva o texto nas observações e avisa que esse campo pode ser sincronizado com Supabase.
+- A foto escolhida é um anexo local opcional na tabela Drift `receipt_attachments`, separada das transações e da lista de tabelas sincronizadas. Há uma imagem de até 8 MB por transação; SQLite BLOB mantém o mesmo contrato em SQLite nativo e web/WASM. O cadastro da transação e a alteração/remoção do anexo são atômicos.
+- O picker pode capturar ou selecionar a imagem; o arquivo temporário do plugin é lido imediatamente e seus bytes são gravados no SQLite para persistir após a tela encerrar. OCR pode sugerir estabelecimento, data e total depois da revisão de dependência e terá confirmação obrigatória antes de salvar.
 - Preservar a foto original como anexo local somente quando o usuário escolher anexá-la. OCR não deve confirmar/descontar compra automaticamente; mostrar campos não reconhecidos e erro de leitura de forma clara.
 - Para um fluxo local-first, avaliar OCR no aparelho via plugin nativo Flutter antes de criar serviço Python/Node remoto. Serviço remoto só se a qualidade exigida não for atingível localmente e após definir consentimento, retenção da imagem, autenticação, custo e proteção de dados.
 - Testar separadamente parser de texto, fixture OCR, confirmação/edição, total em centavos, falha/vazio e anexo; OCR real e câmera em dispositivo são integrações a medir no aparelho.
@@ -63,7 +68,7 @@ O mesmo app Flutter pode gerar APK Android; isso não exige um “backend mobile
 5. Formalizar configuração por plataforma: SQLite web/WASM, compartilhamento/arquivos, PDFs, sincronização e PIN têm comportamentos diferentes e precisam de testes por alvo.
 6. Definir contratos e conflitos do sync. “Last write wins” precisa de testes de concorrência, relógio, exclusão/restauração e dependências entre linhas.
 7. Medir análise, testes e cobertura por plataforma antes de definir gates numéricos; manter testes de widget e adicionar um smoke de inicialização real em web e Android.
-8. Integrar fontes de receita e saldo de benefício sem modelar o cartão CDL como crédito parcelado; preservar trilha de origem em despesas e Pix.
+8. [x] Criar entidade nomeada para agrupar recebimentos de uma mesma fonte e consolidar relatórios; o vínculo permanece explícito e não é inferido por conta/descrição.
 9. Tratar OCR como preenchimento assistido em cliente local e separar o serviço remoto apenas se a validação demonstrar necessidade.
 
 ## Identidade visual

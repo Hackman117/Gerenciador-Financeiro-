@@ -108,6 +108,11 @@ class _DashboardBodyState extends ConsumerState<_DashboardBody> {
             const _DemoBanner(),
             const SizedBox(height: 12),
           ],
+          if (data.recent.isEmpty &&
+              ref.watch(settingsProvider(DemoData.settingKey)).value != 'true') ...[
+            const _DemoEntryCard(),
+            const SizedBox(height: 12),
+          ],
           _HeroCard(data: data),
           const SizedBox(height: 16),
           const _QuickActions(),
@@ -1304,6 +1309,32 @@ class _TxTile extends StatelessWidget {
 
 /// Faixa mostrada acima do panorama enquanto o modo demonstração está ativo,
 /// com atalho para voltar ao perfil financeiro real.
+class _DemoEntryCard extends StatelessWidget {
+  const _DemoEntryCard();
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Veja o FinaMind em ação',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Explore gráficos, cartões, metas e transações com dados fictícios. '
+          'Seu perfil financeiro fica separado.',
+        ),
+        const SizedBox(height: 12),
+        const LoadDemoButton(),
+      ],
+    ),
+  );
+}
+
 class _DemoBanner extends ConsumerWidget {
   const _DemoBanner();
 

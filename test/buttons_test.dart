@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:drift/native.dart';
 import 'package:finamind/data/database.dart';
 import 'package:finamind/data/providers.dart';
+import 'package:finamind/data/receipt_image_picker.dart';
 import 'package:finamind/features/dashboard/dashboard_screen.dart';
 import 'package:finamind/features/editors/transaction_editor.dart';
 import 'package:finamind/features/shell/app_shell.dart';
@@ -21,16 +24,30 @@ void main() {
 
   /// Cinto de segurança: nada pode pendurar 10 minutos se um teste travar.
   void testBtn(String description, Future<void> Function(WidgetTester) body) =>
-      testWidgets(description, body, timeout: const Timeout(Duration(seconds: 120)));
+      testWidgets(
+        description,
+        body,
+        timeout: const Timeout(Duration(seconds: 120)),
+      );
 
   late AppDatabase db;
   late ProviderContainer container;
+  late _FakeReceiptImagePicker receiptPicker;
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
-    db = await binding.runAsync(() async => AppDatabase.forTesting(NativeDatabase.memory())) ??
+    receiptPicker = _FakeReceiptImagePicker();
+    db =
+        await binding.runAsync(
+          () async => AppDatabase.forTesting(NativeDatabase.memory()),
+        ) ??
         AppDatabase.forTesting(NativeDatabase.memory());
-    container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
+    container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        receiptImagePickerProvider.overrideWithValue(receiptPicker),
+      ],
+    );
     addTearDown(() async {
       container.dispose();
       await binding.runAsync(db.close);
@@ -48,7 +65,9 @@ void main() {
   /// janelas reais com pumps deixa o drift avancar com folga.
   Future<void> flushAsync(WidgetTester tester) async {
     for (var i = 0; i < 8; i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
       await tester.pump(const Duration(milliseconds: 100));
     }
   }
@@ -65,11 +84,14 @@ void main() {
         GoRoute(path: '/', builder: (_, _) => home),
         GoRoute(
           path: '/nova-transacao',
-          builder: (_, state) => TransactionEditorScreen(initialType: state.uri.queryParameters['tipo']),
+          builder: (_, state) => TransactionEditorScreen(
+            initialType: state.uri.queryParameters['tipo'],
+          ),
         ),
         GoRoute(
           path: '/nova-transacao/:id',
-          builder: (_, state) => TransactionEditorScreen(txId: state.pathParameters['id']),
+          builder: (_, state) =>
+              TransactionEditorScreen(txId: state.pathParameters['id']),
         ),
       ],
     );
@@ -98,7 +120,12 @@ void main() {
   /// Conta, categoria e um lancamento no mes corrente para as telas terem dados.
   Future<void> seedBasics() async {
     final now = DateTime.now();
-    final acc = await seedAccount(db, id: 'a', name: 'Carteira', initialBalance: 150000);
+    final acc = await seedAccount(
+      db,
+      id: 'a',
+      name: 'Carteira',
+      initialBalance: 150000,
+    );
     final food = await seedCategory(db, 'Mercado');
     await seedTx(
       db,
@@ -138,7 +165,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testBtn('toque numa transacao da lista abre o editor preenchido', (tester) async {
+  testBtn('toque numa transacao da lista abre o editor preenchido', (
+    tester,
+  ) async {
     await seedBasics();
     await pumpRouted(tester, const TransactionsScreen());
 
@@ -152,7 +181,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testBtn('toque numa movimentacao recente do panorama abre o editor', (tester) async {
+  testBtn('toque numa movimentacao recente do panorama abre o editor', (
+    tester,
+  ) async {
     await seedBasics();
     await pumpRouted(tester, const DashboardScreen());
 
@@ -165,7 +196,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testBtn('atalhos Gasto e Transferir abrem o editor no tipo certo', (tester) async {
+  testBtn('atalhos Gasto e Transferir abrem o editor no tipo certo', (
+    tester,
+  ) async {
     await seedBasics();
     await pumpRouted(tester, const DashboardScreen());
 
@@ -183,6 +216,238 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testBtn('editor permite repartir um gasto entre receitas registradas', (
+    tester,
+  ) async {
+    final accountId = await seedAccount(db, id: 'origin-account');
+    await seedCategory(db, 'Mercado');
+    await seedCategory(db, 'Benefícios', type: kIncome);
+    await seedTx(
+      db,
+      id: 'bolsa-familia',
+      accountId: accountId,
+      type: kIncome,
+      amount: 10000,
+      description: 'Bolsa Família',
+    );
+    await pumpRouted(tester, const TransactionEditorScreen());
+    await flushAsync(tester);
+
+    expect(find.text('De onde veio o dinheiro? (opcional)'), findsOneWidget);
+    await tester.tap(find.text('Categoria'));
+    await flushAsync(tester);
+    await tester.tap(find.text('Mercado').last);
+    await flushAsync(tester);
+
+    final expenseField = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField && widget.decoration?.labelText == 'Valor',
+    );
+    await tester.enterText(expenseField, '4000');
+    await tester.tap(find.text('Receita de origem'));
+    await flushAsync(tester);
+    await tester.tap(find.textContaining('Bolsa Família').last);
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.labelText == 'Parte paga por esta receita',
+      ),
+      '4000',
+    );
+    await tester.tap(find.text('Adicionar origem'));
+    await flushAsync(tester);
+
+    expect(find.text('Bolsa Família'), findsWidgets);
+    expect(find.textContaining('Atribuído'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testBtn('editor cria fonte e a associa ao recebimento', (tester) async {
+    await seedBasics();
+    await seedCategory(db, 'Salário', type: kIncome);
+    await pumpRouted(tester, const AppShell());
+    await tester.tap(find.text('Receita').first);
+    await flushAsync(tester);
+
+    await tester.tap(find.text('Criar fonte de renda'));
+    await flushAsync(tester);
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.labelText == 'Nome da fonte',
+      ),
+      'Bolsa Família',
+    );
+    await tester.tap(find.text('Criar').last);
+    await flushAsync(tester);
+
+    await tester.tap(find.text('Categoria (receita)'));
+    await flushAsync(tester);
+    await tester.tap(find.text('Salário').last);
+    final amountField = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField && widget.decoration?.labelText == 'Valor',
+    );
+    await tester.enterText(amountField, '600');
+    await tester.tap(find.text('Adicionar'));
+    await flushAsync(tester);
+
+    final transactions = await tester.runAsync(
+      () => db.watchTransactions(type: kIncome).first,
+    );
+    expect(transactions, hasLength(1));
+    expect(transactions!.single.incomeSourceId, isNotNull);
+    final sources = await tester.runAsync(() => db.watchFundingSources().first);
+    expect(sources!.single.name, 'Bolsa Família');
+    expect(tester.takeException(), isNull);
+  });
+
+  testBtn('editor sugere campos do texto do recibo para revisão', (
+    tester,
+  ) async {
+    await seedBasics();
+    await seedCategory(db, 'Alimentação', type: kExpense);
+    await pumpRouted(tester, const AppShell());
+    await tester.tap(find.byTooltip('Nova transação'));
+    await flushAsync(tester);
+
+    await tester.tap(find.text('Importar texto do recibo'));
+    await flushAsync(tester);
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.labelText == 'Texto do recibo',
+      ),
+      'PADARIA CENTRAL\nData: 19/12/2026\nTOTAL R\$ 12,50',
+    );
+    await tester.tap(find.text('Preencher campos'));
+    await flushAsync(tester);
+
+    final description = tester.widget<TextField>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.labelText == 'Descrição',
+      ),
+    );
+    final amount = tester.widget<TextField>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.labelText == 'Valor',
+      ),
+    );
+    final notes = tester.widget<TextField>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.labelText == 'Observações (opcional)',
+      ),
+    );
+    expect(description.controller!.text, 'PADARIA CENTRAL');
+    expect(amount.controller!.text, '12,50');
+    expect(notes.controller!.text, isEmpty);
+    expect(find.text('19 de dezembro de 2026'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testBtn('editor anexa foto local ao salvar a despesa', (tester) async {
+    await seedBasics();
+    await pumpRouted(tester, const AppShell());
+    await tester.tap(find.byTooltip('Nova transação'));
+    await flushAsync(tester);
+
+    await tester.tap(find.text('Anexar foto do recibo'));
+    await flushAsync(tester);
+    await tester.tap(find.text('Escolher foto'));
+    await flushAsync(tester);
+    expect(find.text('Trocar foto do recibo'), findsOneWidget);
+
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.labelText == 'Valor',
+      ),
+      '12,50',
+    );
+    await tester.tap(find.text('Categoria').last);
+    await flushAsync(tester);
+    await tester.tap(find.text('Mercado').last);
+    await scrollUntilVisible(tester, find.text('Adicionar'));
+    await tester.tap(find.text('Adicionar'));
+    await flushAsync(tester);
+
+    final expenses = await tester.runAsync(
+      () => db.watchTransactions(type: kExpense).first,
+    );
+    final saved = expenses!.singleWhere((tx) => tx.amount == 1250);
+    final attachment = await tester.runAsync(
+      () => db.watchReceiptAttachment(saved.id).first,
+    );
+    expect(attachment?.imageBytes, receiptPicker.image.bytes);
+    expect(attachment?.mimeType, receiptPicker.image.mimeType);
+    expect(tester.takeException(), isNull);
+  });
+
+  testBtn('editor mostra mensagem quando o seletor de foto falha', (
+    tester,
+  ) async {
+    await seedBasics();
+    receiptPicker.error = StateError('falha de teste');
+    await pumpRouted(tester, const AppShell());
+    await tester.tap(find.byTooltip('Nova transação'));
+    await flushAsync(tester);
+
+    await tester.tap(find.text('Anexar foto do recibo'));
+    await flushAsync(tester);
+    await tester.tap(find.text('Escolher foto'));
+    await flushAsync(tester);
+
+    expect(
+      find.text('Não foi possível selecionar a foto. Tente novamente.'),
+      findsOneWidget,
+    );
+    expect(find.text('Trocar foto do recibo'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testBtn('editor salva texto do recibo nas observações só com opção marcada', (
+    tester,
+  ) async {
+    await seedBasics();
+    await seedCategory(db, 'Alimentação', type: kExpense);
+    await pumpRouted(
+      tester,
+      const TransactionEditorScreen(initialType: 'despesa'),
+    );
+
+    await tester.tap(find.text('Importar texto do recibo'));
+    await flushAsync(tester);
+    const receiptText = 'PADARIA CENTRAL\nTOTAL R\$ 12,50';
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.labelText == 'Texto do recibo',
+      ),
+      receiptText,
+    );
+    await tester.tap(find.text('Salvar texto integral nas observações'));
+    await tester.tap(find.text('Preencher campos'));
+    await flushAsync(tester);
+
+    final notes = tester.widget<TextField>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.labelText == 'Observações (opcional)',
+      ),
+    );
+    expect(notes.controller!.text, contains(receiptText));
+    expect(tester.takeException(), isNull);
+  });
+
   testBtn('atalho Nova meta troca para a aba Metas', (tester) async {
     await seedBasics();
     await pumpRouted(tester, const AppShell());
@@ -197,11 +462,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testBtn('tela de Transacoes nao tem FAB proprio (evita botao duplicado)', (tester) async {
+  testBtn('tela de Transacoes nao tem FAB proprio (evita botao duplicado)', (
+    tester,
+  ) async {
     await seedBasics();
     await pumpRouted(tester, const TransactionsScreen());
 
     expect(find.byType(FloatingActionButton), findsNothing);
     expect(tester.takeException(), isNull);
   });
+}
+
+class _FakeReceiptImagePicker implements ReceiptImagePicker {
+  Object? error;
+
+  final image = PickedReceiptImage(
+    bytes: Uint8List.fromList([1, 2, 3]),
+    mimeType: 'image/jpeg',
+  );
+
+  @override
+  Future<PickedReceiptImage?> pick(ReceiptImageSource source) async {
+    if (error case final error?) throw error;
+    return image;
+  }
 }

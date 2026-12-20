@@ -10,15 +10,23 @@ import 'data/providers.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final db = AppDatabase();
+  final demoDb = AppDatabase(name: 'finamind_demo');
+  AppDatabase? activeDb;
   runApp(
     AppStartupGate(
       initialize: () async {
         // Formatos de data pt_BR precisam estar prontos antes do primeiro painel.
         await initializeDateFormatting('pt_BR');
         await db.ensureDefaultAccount();
+        await demoDb.ensureDefaultAccount();
+        activeDb = await restoreActiveDatabase(db, demoDb);
       },
       child: ProviderScope(
-        overrides: [primaryDatabaseProvider.overrideWithValue(db)],
+        overrides: [
+          primaryDatabaseProvider.overrideWithValue(db),
+          demoDatabaseProvider.overrideWithValue(demoDb),
+          activeDatabaseProvider.overrideWith((ref) => activeDb),
+        ],
         child: const FinaMindApp(),
       ),
     ),

@@ -16,8 +16,9 @@
 ---
 
 > **Estado visual:** o painel abriu no Edge e uma atualização mostrou carregamento transitório antes
-> de recuperar. A estabilidade em sessão limpa e o modo demo seguro ainda não foram validados. As
-> capturas reais serão adicionadas após essa validação; este README não apresenta mockups como o app.
+> de recuperar. O modo demo isolado agora inclui Bolsa Família, saldo CDL, dois cartões ativos,
+> transferências anotadas, contas e relatórios; os fluxos têm testes de dados e widgets. Uma sessão
+> limpa de navegador e capturas reais ainda aguardam validação; este README não apresenta mockups.
 
 ## Prévia do produto
 
@@ -27,7 +28,7 @@ O FinaMind reúne o acompanhamento financeiro em um único lugar:
 |---|---|---|
 | Saldo, entradas e saídas, gráficos por período e movimentações recentes. | Receitas, despesas e transferências entre contas, com filtros e edição. | Orçamentos, metas, recorrências, cartões e relatórios. |
 
-**Capturas reais:** pendentes até o app abrir de forma estável no Edge/Chrome com dados de demonstração.
+**Capturas reais:** versão web release aberta e inspecionada com dados demo; arquivos de captura para o README ainda estão pendentes.
 Veja o estado e os critérios em [`TAREFAS.md`](TAREFAS.md#p2--apresentacao-do-produto).
 
 > A logo e os ícones vetoriais ficam em [`assets/finamind-logo.svg`](assets/finamind-logo.svg) e
@@ -72,12 +73,12 @@ Navegação em 10 abas (`NavigationRail` acima de 720px de largura, stack simple
 | Aba | O que faz |
 |---|---|
 | **Início** | Hero de saldo total, receitas × despesas do mês, donuts por categoria, fluxo dos últimos 6 meses, série de tendência (semana/mês/ano/anos) e últimas movimentações. |
-| **Transações** | Lista com busca, filtro por tipo e por período; entrada e edição em tela própria. |
+| **Transações** | Lista com busca e filtros; receitas podem ser agrupadas por fonte nomeada, despesas podem atribuir parcelas aos recebimentos usados, revisar texto de recibo e anexar uma foto armazenada localmente. |
 | **Orçamentos** | Limite de gasto por categoria no mês, com navegação entre meses e barra de consumo. |
 | **Metas** | Metas de aforro com aportes, resgates, prazo e progresso. Metas mensais de despesa, arrecadação e poupança. |
 | **Relatórios** | Preview do relatório por período (semana, mês, 6 meses, 1 ano, tudo) e exportação em **PDF** com gráficos. |
 | **Recorrentes** | Regras diária/semanal/mensal/anual com intervalo, geração dos vencidos, pausa e previsão de saldo. |
-| **Contas** | Corrente, poupança, dinheiro, crédito, investimento, carteira e digital — com saldo inicial, saldo atual, conta padrão e arquivamento. |
+| **Contas** | Corrente, poupança, dinheiro, crédito, investimento, carteira, digital e benefício — com saldo inicial/atual, conta padrão e arquivamento. Cargas e compras atualizam o saldo do benefício sem criar fatura de crédito. |
 | **Cartões** | Cartões com limite, dia de fechamento e de vencimento; consumo do limite, compras parceladas e fatura por parcela. |
 | **Categorias** | Categorias de despesa e receita (15 já semeadas no primeiro uso) e subcategorias opcionais. |
 | **Ajustes** | Tema (auto/claro/escuro), bloqueio por PIN, exportar CSV e PDF, login/sync e apagar todos os dados. |
@@ -85,9 +86,13 @@ Navegação em 10 abas (`NavigationRail` acima de 720px de largura, stack simple
 Também: **lixeira** com soft delete e restauração, **trava por PIN** na abertura, telas de
 autenticação (`/entrar`, `/conta`) e criação rápida por FAB (`/nova-transacao`).
 
-> **Atenção ao modo demonstração:** o carregador atual substitui o banco local inteiro e não guarda
-> cópia para sair do demo. Até o isolamento descrito em [`TAREFAS.md`](TAREFAS.md) ser implementado,
-> não carregue exemplos em um perfil que tenha dados reais.
+> **Modo demonstração:** os exemplos ficam no banco local `finamind_demo`; sair do demo volta ao
+> banco financeiro principal sem sobrescrevê-lo. Bolsa Família e CDL usam valores ilustrativos, sem
+> afirmar que representam um benefício oficial. A escolha do perfil é restaurada ao reabrir o app;
+> sair do demo grava o retorno ao perfil real e mantém os exemplos guardados.
+> Em despesas, é possível atribuir partes exatas a
+> recebimentos registrados; essa atribuição é manual e não é inferida da conta pagadora. Relatórios
+> mostram gastos por recebimento e gastos sem origem. Fontes de renda nomeadas agrupam vários recebimentos no relatório. Texto e foto de recibo são opcionais: os campos sugeridos permanecem revisáveis, e a foto fica no banco local, sem sincronização. OCR segue no roadmap.
 
 ## Stack
 
@@ -196,13 +201,16 @@ repositório — clonar e rodar funciona sem configurar nada.
 
 ## Banco de dados e migrações
 
-Schema em `lib/data/database.dart` (`schemaVersion = 3`):
+Schema em `lib/data/database.dart` (`schemaVersion = 6`):
 
 | Tabela | Conteúdo |
 |---|---|
 | `accounts` | conta, tipo, ícone, cor, saldo inicial, `include_in_total`, `is_default`, `archived` |
 | `categories` / `subcategories` | tipo despesa/receita, ícone, cor, `status` ativo/inativo |
-| `transactions` | tipo (`income`/`expense`/`transfer`), valor em centavos, data, `recurring_id`, `credit_card_id`, `purchase_id`, `subcategoryId`, `status` |
+| `income_sources` | fontes nomeadas de recebimentos, como benefício ou salário |
+| `transactions` | tipo (`income`/`expense`/`transfer`), valor em centavos, data, fontes e vínculos |
+| `funding_allocations` | parcelas de uma despesa atribuídas explicitamente a uma ou mais receitas, em centavos |
+| `receipt_attachments` | foto opcional local da transação, excluída da sincronização |
 | `recurring_rules` | frequência, intervalo, `start_date`, `next_due_date`, `auto_create`, `paused` |
 | `budgets` | limite por categoria por mês (chave `YYYY-MM`) |
 | `goals` / `goal_contributions` | metas de aforro e aportes |
@@ -238,10 +246,10 @@ flutter analyze                 # lints do flutter_lints
 dart run build_runner build     # regenerar o código do drift
 ```
 
-Os 12 arquivos em `test/` cobrem banco e dinheiro, contas, transações, categorias, botões/widgets,
+Os 21 arquivos em `test/` cobrem banco e dinheiro, contas, transações, categorias, botões/widgets,
 cartões e parcelas, autenticação/rotas, recorrências/metas, relatórios, dados de demo e smoke das
-telas. A última execução registrada passou com **155 testes**; `flutter analyze` terminou com **50
-itens informativos/depreciação**. Cobertura instrumentada permanece **não medida**. O inventário por
+telas. A última execução completa passou com **206 testes**; `flutter analyze --no-pub` encontrou **58
+itens informativos/depreciação**, sem erro de compilação. Cobertura estrutural medida em **52,54%** (linha de base; não mede qualidade das regras). O inventário por
 área está em [`docs/funcionalidades.md`](docs/funcionalidades.md), e a linha de base em
 [`docs/testing/regra-obrigatoria-de-testes.md`](docs/testing/regra-obrigatoria-de-testes.md).
 
@@ -258,9 +266,10 @@ Os testes de banco usam `AppDatabase.forTesting` com executor em memória — na
 
 ## Roadmap
 
-- [ ] Isolar o modo demo: atualmente carregar/sair do demo apaga dados locais e preferências, sem restauração.
+- [x] Isolar o modo demo em banco separado; carregar e sair preservam o perfil real (coberto por testes).
 - [ ] Levar `credit_cards`, `purchases` e `purchase_parcels` para o schema do drift e para o sync.
-- [ ] Adicionar fontes de receita/benefícios, despesas atribuídas à origem, recibos e demo coerente conforme `TAREFAS.md`.
+- [x] Atribuir despesas a recebimentos no editor, carregar exemplos no demo e mostrar gastos por recebimento/sem origem em relatório e PDF; ver testes focados em `TAREFAS.md`.
+- [x] Adicionar entidade de fonte nomeada para consolidar recebimentos e gastos atribuídos; foto local de recibo está implementada, enquanto OCR e validação das migrações no Supabase real continuam no roadmap.
 - [ ] Paginação real na tela de transações — hoje o stream tem teto de 500 linhas e a busca filtra em Dart.
 - [ ] Validar inicialização e persistência Drift/WASM no Edge e Chrome.
 - [ ] Reabrir a trava de PIN ao voltar para o app (hoje só bloqueia na abertura).

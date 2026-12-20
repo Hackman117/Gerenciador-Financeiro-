@@ -47,4 +47,16 @@ void main() {
       expect((await primary.getAccounts()).single.name, 'Minha conta');
     },
   );
+
+  test('restaura modo demonstração após reiniciar somente quando foi selecionado', () async {
+    await DemoData.load(demo);
+
+    expect(await restoreActiveDatabase(primary, demo), isNull);
+
+    await primary.setSetting(activeDatabaseSelectionKey, 'demo');
+    expect(await restoreActiveDatabase(primary, demo), same(demo));
+
+    await primary.setSetting(activeDatabaseSelectionKey, 'real');
+    expect(await restoreActiveDatabase(primary, demo), isNull);
+  });
 }
