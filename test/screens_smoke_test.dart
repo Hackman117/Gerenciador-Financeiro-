@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:drift/native.dart';
 import 'package:finamind/core/utils.dart';
 import 'package:finamind/data/database.dart';
@@ -85,13 +87,13 @@ void main() {
   }
 
   /// Dados do mes corrente: conta, categoria, lancamentos, orcamento, meta, recorrente.
-  Future<void> seedMonth() async {
+  Future<String> seedMonth() async {
     final now = DateTime.now();
     final month = Formats.monthKey(now);
     final acc = await seedAccount(db, id: 'a', name: 'Carteira', initialBalance: 150000);
     final food = await seedCategory(db, 'Mercado');
     final salary = await seedCategory(db, 'Salario', type: kIncome);
-    await seedTx(
+    final purchaseId = await seedTx(
       db,
       accountId: acc,
       type: kExpense,
@@ -123,6 +125,7 @@ void main() {
       nextDue: DateTime(now.year, now.month, now.day, 12).add(const Duration(days: 3)),
       id: 'r1',
     );
+    return purchaseId;
   }
 
   testWidgets('Panorama mostra saldos, gastos por categoria e as ultimas movimentacoes', (tester) async {
@@ -206,6 +209,53 @@ void main() {
     expect(find.text('Transações'), findsOneWidget);
     expect(find.text('Compra do mes'), findsOneWidget);
     expect(find.text('Pagamento'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Transacoes identifica e atualiza os lancamentos com recibo', (
+    tester,
+  ) async {
+    final purchaseId = await seedMonth();
+    await db
+        .into(db.receiptAttachments)
+        .insert(
+          ReceiptAttachmentsCompanion.insert(
+            transactionId: purchaseId,
+            imageBytes: Uint8List.fromList([1, 2, 3]),
+          ),
+        );
+
+    await pumpScreen(tester, const TransactionsScreen());
+    expect(find.byTooltip('Foto do recibo anexada'), findsOneWidget);
+
+    await (db.delete(db.receiptAttachments)
+          ..where((row) => row.transactionId.equals(purchaseId)))
+        .go();
+    await flushAsync(tester);
+
+    expect(find.byTooltip('Foto do recibo anexada'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Transacoes mostra falha ao consultar recibos', (tester) async {
+    await seedMonth();
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        primaryDatabaseProvider.overrideWithValue(db),
+        demoDatabaseProvider.overrideWithValue(demoDb),
+        receiptTransactionIdsProvider.overrideWith(
+          (ref) => Stream<Set<String>>.error(StateError('falha de teste')),
+        ),
+      ],
+    );
+
+    await pumpScreen(tester, const TransactionsScreen());
+
+    expect(
+      find.text('Não foi possível consultar os recibos anexados.'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 

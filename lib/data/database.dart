@@ -1292,6 +1292,16 @@ class AppDatabase extends _$AppDatabase {
             ..where((row) => row.transactionId.equals(transactionId)))
           .watchSingleOrNull();
 
+  /// Transaction IDs only, so transaction lists do not load image BLOBs.
+  Stream<Set<String>> watchReceiptTransactionIds() =>
+      (selectOnly(
+        receiptAttachments,
+      )..addColumns([receiptAttachments.transactionId])).watch().map(
+        (rows) => rows
+            .map((row) => row.read(receiptAttachments.transactionId)!)
+            .toSet(),
+      );
+
   // ---------------------------------------------------------------- trash
 
   /// Transações apagadas (soft delete), para recuperação na lixeira.

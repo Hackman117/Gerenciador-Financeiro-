@@ -105,6 +105,11 @@ final incomeSourcesProvider = StreamProvider<List<IncomeSource>>((ref) {
   return ref.watch(databaseProvider).watchFundingSources();
 });
 
+/// Transaction IDs with a local receipt attachment; the list query excludes BLOBs.
+final receiptTransactionIdsProvider = StreamProvider<Set<String>>((ref) {
+  return ref.watch(databaseProvider).watchReceiptTransactionIds();
+});
+
 StreamProvider<List<Category>> activeCategoriesProvider = StreamProvider((ref) {
   return ref
       .watch(databaseProvider)

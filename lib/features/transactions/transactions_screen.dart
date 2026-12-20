@@ -46,6 +46,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       )),
     );
     final categories = ref.watch(categoriesProvider).asData?.value ?? const [];
+    final receiptTransactionIdsAsync = ref.watch(receiptTransactionIdsProvider);
+    final receiptTransactionIds =
+        receiptTransactionIdsAsync.asData?.value ?? const <String>{};
 
     return Scaffold(
       appBar: AppBar(
@@ -69,6 +72,14 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             onSearchChanged: (s) => setState(() => _search = s.isEmpty ? null : s),
             onRangeTap: _pickRange,
           ),
+          if (receiptTransactionIdsAsync.hasError)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                'Não foi possível consultar os recibos anexados.',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
           Expanded(
             child: transactions.when(
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -93,7 +104,11 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                   itemBuilder: (context, i) {
                     final tx = list[i];
                     final category = categories.where((c) => c.id == tx.categoryId).firstOrNull;
-                    return _TransactionTile(tx: tx, category: category);
+                    return _TransactionTile(
+                      tx: tx,
+                      category: category,
+                      hasReceipt: receiptTransactionIds.contains(tx.id),
+                    );
                   },
                 );
               },
@@ -198,8 +213,13 @@ class _FiltersBar extends StatelessWidget {
 class _TransactionTile extends ConsumerWidget {
   final Tx tx;
   final Category? category;
+  final bool hasReceipt;
 
-  const _TransactionTile({required this.tx, this.category});
+  const _TransactionTile({
+    required this.tx,
+    this.category,
+    this.hasReceipt = false,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -221,9 +241,25 @@ class _TransactionTile extends ConsumerWidget {
           '${Formats.date(tx.date)}${isTransfer ? ' • Transferência' : ' • ${category?.name ?? ''}'}',
           style: const TextStyle(fontSize: 12),
         ),
-        trailing: Text(
-          '${isIncome ? '+' : '-'} ${Formats.money(tx.amount)}',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: color),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (hasReceipt) ...[
+              const Tooltip(
+                message: 'Foto do recibo anexada',
+                child: Icon(Icons.attach_file_rounded, size: 18),
+              ),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              '${isIncome ? '+' : '-'} ${Formats.money(tx.amount)}',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 15,
+                color: color,
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -112,7 +112,7 @@ Navegação em 11 abas (`NavigationRail` acima de 720px de largura, stack simple
 | Aba | O que faz |
 |---|---|
 | **Início** | Hero de saldo total, receitas × despesas do mês, donuts por categoria, fluxo dos últimos 6 meses, série de tendência (semana/mês/ano/anos) e últimas movimentações. |
-| **Transações** | Lista com busca e filtros; receitas podem ser agrupadas por fonte nomeada, despesas podem atribuir parcelas aos recebimentos usados, revisar texto de recibo e anexar uma foto armazenada localmente. |
+| **Transações** | Lista com busca e filtros; indica linhas com foto de recibo local, que pode ser aberta e removida no editor. Receitas podem ser agrupadas por fonte nomeada e despesas podem atribuir parcelas aos recebimentos usados. |
 | **Orçamentos** | Limite de gasto por categoria no mês, com navegação entre meses e barra de consumo. |
 | **Metas** | Metas de economia e metas de compra (por exemplo, geladeira ou celular), com valor alvo, prazo opcional, aportes e progresso. Metas mensais de despesa, arrecadação e poupança. |
 | **Relatórios** | Preview do relatório por período (semana, mês, 6 meses, 1 ano, tudo) e exportação em **PDF** com gráficos. |

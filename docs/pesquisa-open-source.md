@@ -14,6 +14,8 @@ Este documento registra pesquisas de soluções abertas para orientar a implemen
 
 As páginas públicas consultadas são [SnapBill](https://github.com/moshaddaque/flutter-snapbill) e [OCR Expense Tracker](https://github.com/HuuThai127/ocr-expense-tracker). Não foi reutilizado código externo.
 
+Para indicar anexos na listagem, SnapBill documenta tanto histórico quanto detalhe de despesa com anexo, e OCR Expense Tracker descreve um histórico de recibos, mas as páginas consultadas não especificam um ícone de estado por linha. Essas telas servem apenas como referência de navegação lista → detalhe; o FinaMind implementa um indicador próprio com texto acessível e consulta reativa que lê somente IDs, sem trazer BLOBs para cada linha. Não foi adicionada dependência.
+
 ## Critérios obrigatórios
 
 Para cada necessidade, registre:
