@@ -402,6 +402,7 @@ abstract final class DemoData {
       required String name,
       required int target,
       required List<int> contributions,
+      String goalType = 'savings',
       int color = 0xFF2563EB,
       DateTime? deadline,
     }) async {
@@ -410,6 +411,7 @@ abstract final class DemoData {
         GoalsCompanion.insert(
           id: id,
           name: name,
+          goalType: Value(goalType),
           targetAmount: target,
           color: Value(color),
           deadline: Value(deadline),
@@ -442,7 +444,17 @@ abstract final class DemoData {
       name: 'Notebook novo',
       target: 450000,
       contributions: const [450000],
+      goalType: 'purchase',
       color: 0xFF9333EA,
+    );
+
+    await goal(
+      name: 'Comprar geladeira',
+      target: 400000,
+      contributions: const [25000, 50000],
+      goalType: 'purchase',
+      color: 0xFF0891B2,
+      deadline: DateTime(now.year + 1, 8, 1),
     );
 
     /// Meta com prazo vencido, para mostrar o aviso de atraso.

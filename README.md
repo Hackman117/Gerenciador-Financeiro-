@@ -68,19 +68,20 @@ que você informar as credenciais.
 > Recursos descritos abaixo estão presentes no código. O inventário de testes e os limites de validação
 > visual/plataforma ficam em [`docs/funcionalidades.md`](docs/funcionalidades.md).
 
-Navegação em 10 abas (`NavigationRail` acima de 720px de largura, stack simples no celular):
+Navegação em 11 abas (`NavigationRail` acima de 720px de largura, stack simples no celular):
 
 | Aba | O que faz |
 |---|---|
 | **Início** | Hero de saldo total, receitas × despesas do mês, donuts por categoria, fluxo dos últimos 6 meses, série de tendência (semana/mês/ano/anos) e últimas movimentações. |
 | **Transações** | Lista com busca e filtros; receitas podem ser agrupadas por fonte nomeada, despesas podem atribuir parcelas aos recebimentos usados, revisar texto de recibo e anexar uma foto armazenada localmente. |
 | **Orçamentos** | Limite de gasto por categoria no mês, com navegação entre meses e barra de consumo. |
-| **Metas** | Metas de aforro com aportes, resgates, prazo e progresso. Metas mensais de despesa, arrecadação e poupança. |
+| **Metas** | Metas de economia e metas de compra (por exemplo, geladeira ou celular), com valor alvo, prazo opcional, aportes e progresso. Metas mensais de despesa, arrecadação e poupança. |
 | **Relatórios** | Preview do relatório por período (semana, mês, 6 meses, 1 ano, tudo) e exportação em **PDF** com gráficos. |
 | **Recorrentes** | Regras diária/semanal/mensal/anual com intervalo, geração dos vencidos, pausa e previsão de saldo. |
 | **Contas** | Corrente, poupança, dinheiro, crédito, investimento, carteira, digital e benefício — com saldo inicial/atual, conta padrão e arquivamento. Cargas e compras atualizam o saldo do benefício sem criar fatura de crédito. |
 | **Cartões** | Cartões com limite, dia de fechamento e de vencimento; consumo do limite, compras parceladas e fatura por parcela. |
 | **Categorias** | Categorias de despesa e receita (15 já semeadas no primeiro uso) e subcategorias opcionais. |
+| **Lista de compras** | Itens e quantidades salvos localmente; marque o que já colocou no carrinho e remova o que não precisa. A sincronização entre aparelhos é opcional e exige o schema Supabase correspondente. |
 | **Ajustes** | Tema (auto/claro/escuro), bloqueio por PIN, exportar CSV e PDF, login/sync e apagar todos os dados. |
 
 Também: **lixeira** com soft delete e restauração, **trava por PIN** na abertura, telas de
@@ -201,7 +202,7 @@ repositório — clonar e rodar funciona sem configurar nada.
 
 ## Banco de dados e migrações
 
-Schema em `lib/data/database.dart` (`schemaVersion = 6`):
+Schema em `lib/data/database.dart` (`schemaVersion = 8`):
 
 | Tabela | Conteúdo |
 |---|---|
@@ -211,9 +212,11 @@ Schema em `lib/data/database.dart` (`schemaVersion = 6`):
 | `transactions` | tipo (`income`/`expense`/`transfer`), valor em centavos, data, fontes e vínculos |
 | `funding_allocations` | parcelas de uma despesa atribuídas explicitamente a uma ou mais receitas, em centavos |
 | `receipt_attachments` | foto opcional local da transação, excluída da sincronização |
+| `shopping_list_items` | itens, quantidade, observação e estado de compra; local por padrão e sincronizável quando Supabase estiver configurado |
 | `recurring_rules` | frequência, intervalo, `start_date`, `next_due_date`, `auto_create`, `paused` |
 | `budgets` | limite por categoria por mês (chave `YYYY-MM`) |
-| `goals` / `goal_contributions` | metas de aforro e aportes |
+| `goals` / `goal_contributions` | metas de poupança/compra e aportes |
+| `goals.goal_type` | `savings` ou `purchase`; metas antigas migram como `savings` |
 | `settings` | chave/valor: `theme_mode`, `app_pin`, `last_sync_at`, `goal_expense`, `goal_income`, `goal_savings` |
 | `credit_cards` / `purchases` / `purchase_parcels` | criadas com `CREATE TABLE IF NOT EXISTS` fora do drift, porque a feature entrou depois da versão 1 do schema |
 
@@ -246,10 +249,9 @@ flutter analyze                 # lints do flutter_lints
 dart run build_runner build     # regenerar o código do drift
 ```
 
-Os 21 arquivos em `test/` cobrem banco e dinheiro, contas, transações, categorias, botões/widgets,
+Os 23 arquivos em `test/` cobrem banco e dinheiro, contas, transações, lista de compras, categorias, botões/widgets,
 cartões e parcelas, autenticação/rotas, recorrências/metas, relatórios, dados de demo e smoke das
-telas. A última execução completa passou com **206 testes**; `flutter analyze --no-pub` encontrou **58
-itens informativos/depreciação**, sem erro de compilação. Cobertura estrutural medida em **52,54%** (linha de base; não mede qualidade das regras). O inventário por
+telas. Uma execução completa anterior passou com **211 testes**. Nesta revisão, **36 testes focados** de compras, metas, demo e migração passaram; a tentativa de suíte completa ficou parada por 1min06s no teste existente de exclusão de conta e foi interrompida sem resultado. `flutter analyze --no-pub` encontrou **61 itens informativos/depreciação**, sem erros de compilação. Cobertura estrutural medida em **52,54%** (linha de base; não mede qualidade das regras). O inventário por
 área está em [`docs/funcionalidades.md`](docs/funcionalidades.md), e a linha de base em
 [`docs/testing/regra-obrigatoria-de-testes.md`](docs/testing/regra-obrigatoria-de-testes.md).
 
@@ -267,7 +269,7 @@ Os testes de banco usam `AppDatabase.forTesting` com executor em memória — na
 ## Roadmap
 
 - [x] Isolar o modo demo em banco separado; carregar e sair preservam o perfil real (coberto por testes).
-- [ ] Levar `credit_cards`, `purchases` e `purchase_parcels` para o schema do drift e para o sync.
+- [ ] Levar `credit_cards`, `purchases` e `purchase_parcels` ao schema Drift tipado e validar compatibilidade com bancos existentes; por enquanto seguem criadas por SQL compatível.
 - [x] Atribuir despesas a recebimentos no editor, carregar exemplos no demo e mostrar gastos por recebimento/sem origem em relatório e PDF; ver testes focados em `TAREFAS.md`.
 - [x] Adicionar entidade de fonte nomeada para consolidar recebimentos e gastos atribuídos; foto local de recibo está implementada, enquanto OCR e validação das migrações no Supabase real continuam no roadmap.
 - [ ] Paginação real na tela de transações — hoje o stream tem teto de 500 linhas e a busca filtra em Dart.

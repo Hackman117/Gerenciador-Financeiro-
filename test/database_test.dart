@@ -19,11 +19,11 @@ void main() {
     return rows.map((r) => r.read<String>('name')).toSet();
   }
 
-  test('schemaVersion = 6 (migração definida)', () {
-    expect(db.schemaVersion, 6);
+  test('schemaVersion = 8 (migração definida)', () {
+    expect(db.schemaVersion, 8);
   });
 
-  test('migra o banco v3 até v6 e preserva as transações existentes', () async {
+  test('migra o banco v3 até v8 e preserva as transações existentes', () async {
     final oldDatabase = AppDatabase.forTesting(
       NativeDatabase.memory(
         setup: (raw) {
@@ -44,6 +44,12 @@ void main() {
             status TEXT NOT NULL DEFAULT 'posted', created_at INTEGER NOT NULL,
             updated_at INTEGER NOT NULL, deleted_at INTEGER
           )''');
+          raw.execute('''CREATE TABLE goals (
+            id TEXT PRIMARY KEY, name TEXT NOT NULL, target_amount INTEGER NOT NULL,
+            saved_amount INTEGER NOT NULL DEFAULT 0, deadline INTEGER,
+            color INTEGER NOT NULL DEFAULT 0, completed INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER
+          )''');
           raw.execute(
             "INSERT INTO accounts (id, name, type, created_at, updated_at) VALUES ('a', 'Carteira', 'cash', 0, 0)",
           );
@@ -63,15 +69,22 @@ void main() {
     )..where((row) => row.id.equals('antes-v5'))).getSingle();
     final allocationTable = await oldDatabase
         .customSelect(
-          "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('funding_allocations', 'income_sources', 'receipt_attachments')",
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('funding_allocations', 'income_sources', 'receipt_attachments', 'shopping_list_items')",
         )
         .get();
 
-    expect(migrated.read<int>('user_version'), 6);
+    expect(migrated.read<int>('user_version'), 8);
     expect(tx.amount, 1234);
     expect(tx.description, 'Compra antes da migração');
-    expect(allocationTable, hasLength(3));
+    expect(allocationTable, hasLength(4));
     expect(tx.incomeSourceId, isNull);
+    final goalColumns = await oldDatabase
+        .customSelect('PRAGMA table_info(goals)')
+        .get();
+    expect(
+      goalColumns.map((row) => row.read<String>('name')),
+      contains('goal_type'),
+    );
   });
 
   test('todas as tabelas base existem com as colunas corretas', () async {
@@ -90,6 +103,7 @@ void main() {
         'subcategories',
         'transactions',
         'receipt_attachments',
+        'shopping_list_items',
         'funding_allocations',
         'income_sources',
         'recurring_rules',

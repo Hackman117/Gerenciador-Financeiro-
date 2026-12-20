@@ -39,6 +39,7 @@ const List<String> syncTables = [
   'income_sources',
   'transactions',
   'funding_allocations',
+  'shopping_list_items',
   'recurring_rules',
   'budgets',
   'goals',
@@ -353,6 +354,19 @@ class SupabaseService implements SyncTransport {
             deletedAt: Value(_maybeDate(row['deleted_at'])),
           ),
         );
+      case 'shopping_list_items':
+        await db.upsertShoppingListItemFromRemote(
+          ShoppingListItemsCompanion(
+            id: Value(id),
+            name: Value(row['name'] as String? ?? 'Item'),
+            quantity: Value(row['quantity'] as String? ?? '1'),
+            note: Value(row['note'] as String? ?? ''),
+            checked: Value(row['checked'] as bool? ?? false),
+            createdAt: Value(_dateOrNow(row['created_at'])),
+            updatedAt: Value(_dateOrNow(row['updated_at'])),
+            deletedAt: Value(_maybeDate(row['deleted_at'])),
+          ),
+        );
       case 'recurring_rules':
         await db.upsertRecurringFromRemote(
           RecurringRulesCompanion(
@@ -389,6 +403,7 @@ class SupabaseService implements SyncTransport {
           GoalsCompanion(
             id: Value(id),
             name: Value(row['name'] as String? ?? 'Meta'),
+            goalType: Value(row['goal_type'] as String? ?? 'savings'),
             targetAmount: Value(row['target_amount'] as int? ?? 0),
             savedAmount: Value(row['saved_amount'] as int? ?? 0),
             deadline: Value(_maybeDate(row['deadline'])),

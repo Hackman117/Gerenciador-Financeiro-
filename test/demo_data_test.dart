@@ -199,17 +199,21 @@ void main() {
     expect(previous, isEmpty);
   });
 
-  test('load cria 4 metas, uma concluída e uma atrasada', () async {
+  test('load cria metas de poupança e uma meta de compra', () async {
     await DemoData.load(db);
 
     final goals = await db.watchGoals().first;
-    expect(goals.length, 4);
+    expect(goals.length, 5);
 
     final byName = {for (final g in goals) g.name: g};
     expect(byName['Reserva de emergência']!.savedAmount, 800000);
     expect(byName['Viagem para o Nordeste']!.savedAmount, 320000);
     expect(byName['Notebook novo']!.savedAmount, 450000);
     expect(byName['Notebook novo']!.completed, isTrue);
+    expect(byName['Notebook novo']!.goalType, 'purchase');
+    expect(byName['Comprar geladeira']!.goalType, 'purchase');
+    expect(byName['Comprar geladeira']!.savedAmount, 75000);
+    expect(byName['Comprar geladeira']!.completed, isFalse);
     expect(byName['Reserva de emergência']!.completed, isFalse);
     expect(byName['Reserva de emergência']!.deadline, isNotNull);
 
@@ -352,7 +356,7 @@ void main() {
 
     expect((await db.watchTransactions().first).length, 454);
     expect((await db.watchAccounts(includeArchived: true).first).length, 6);
-    expect((await db.watchGoals().first).length, 4);
+    expect((await db.watchGoals().first).length, 5);
     expect((await db.getCreditCards()).length, 3);
     expect((await db.getPurchases()).length, 4);
   });

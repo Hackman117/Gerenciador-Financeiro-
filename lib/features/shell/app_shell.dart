@@ -12,6 +12,7 @@ import '../goals/goals_screen.dart';
 import '../recurring/recurring_screen.dart';
 import '../reports/reports_screen.dart';
 import '../settings/settings_screen.dart';
+import '../shopping/shopping_list_screen.dart';
 import '../transactions/transactions_screen.dart';
 
 /// Índice da aba ativa do shell (compartilhado entre telas).
@@ -40,6 +41,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       const AccountsScreen(),
       const CreditCardsScreen(),
       const CategoriesScreen(),
+      const ShoppingListScreen(),
       const SettingsScreen(),
     ];
 
@@ -66,6 +68,45 @@ class _AppShellState extends ConsumerState<AppShell> {
               ],
             )
           : body,
+      appBar: isWide
+          ? null
+          : AppBar(
+              title: const Text('FinaMind'),
+              leading: Builder(
+                builder: (context) => IconButton(
+                  tooltip: 'Abrir navegação',
+                  icon: const Icon(Icons.menu_rounded),
+                  onPressed: () => Scaffold.of(context).openDrawer(),
+                ),
+              ),
+            ),
+      drawer: isWide
+          ? null
+          : Drawer(
+              child: SafeArea(
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    const DrawerHeader(
+                      child: Align(
+                        alignment: Alignment.bottomLeft,
+                        child: Text('FinaMind', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                    for (var i = 0; i < _mobileLabels.length; i++)
+                      ListTile(
+                        selected: index == i,
+                        leading: Icon(_mobileIcons[i]),
+                        title: Text(_mobileLabels[i]),
+                        onTap: () {
+                          ref.read(shellTabProvider.notifier).state = i;
+                          Navigator.of(context).pop();
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ),
       floatingActionButton: index == 0 || index == 1
           ? const _QuickFAB()
           : null,
@@ -82,8 +123,21 @@ class _AppShellState extends ConsumerState<AppShell> {
         _rail(Icons.account_balance_wallet_outlined, Icons.account_balance_wallet_rounded, 'Contas'),
         _rail(Icons.credit_card_outlined, Icons.credit_card_rounded, 'Cartões'),
         _rail(Icons.category_outlined, Icons.category_rounded, 'Categorias'),
+        _rail(Icons.shopping_cart_outlined, Icons.shopping_cart_rounded, 'Compras'),
         _rail(Icons.settings_outlined, Icons.settings_rounded, 'Ajustes'),
       ];
+
+  static const _mobileLabels = [
+    'Início', 'Transações', 'Orçamentos', 'Metas', 'Relatórios', 'Recorrentes',
+    'Contas', 'Cartões', 'Categorias', 'Lista de compras', 'Ajustes',
+  ];
+  static const _mobileIcons = [
+    Icons.space_dashboard_outlined, Icons.receipt_long_outlined,
+    Icons.pie_chart_outline, Icons.flag_outlined, Icons.insights_outlined,
+    Icons.event_repeat_outlined, Icons.account_balance_wallet_outlined,
+    Icons.credit_card_outlined, Icons.category_outlined,
+    Icons.shopping_cart_outlined, Icons.settings_outlined,
+  ];
 
   NavigationRailDestination _rail(IconData icon, IconData selected, String label) =>
       NavigationRailDestination(icon: Icon(icon), selectedIcon: Icon(selected), label: Text(label));

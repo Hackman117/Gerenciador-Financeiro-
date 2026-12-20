@@ -148,6 +148,10 @@ final purchaseParcelsProvider = StreamProvider.autoDispose
       return ref.watch(databaseProvider).getParcels(purchaseId).asStream();
     });
 
+final shoppingItemsProvider = StreamProvider<List<ShoppingListItem>>((ref) {
+  return ref.watch(databaseProvider).watchShoppingItems();
+});
+
 StreamProvider<List<RecurringRule>> recurringProvider = StreamProvider((ref) {
   return ref.watch(databaseProvider).watchRecurring();
 });

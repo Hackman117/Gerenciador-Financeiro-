@@ -6,8 +6,9 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 
 - **App / primeira abertura:** o debug do Flutter no Edge falhou ao conectar o cliente de depuração por WebSocket, deixando recursos Dart em `ERR_CONNECTION_REFUSED`. O build web release servido em `http://localhost:8766` abriu o FinaMind; o painel foi visto e a demonstração foi carregada e encerrada visualmente.
 - **Inicialização:** `main()` agora mostra uma tela de progresso antes de aguardar locale e banco. Após 30 segundos ou erro, oferece mensagem e nova tentativa. Isso evita uma página branca silenciosa, mas o defeito específico do servidor de debug/WebSocket continua sendo investigado. O Drift web ainda usa `sqlite3.wasm`/`drift_worker.js`.
-- **Testes:** após a migração v6, foto local e limpeza explícita do anexo no purge, a suíte completa passou com **206 testes, 0 falhas**. O harness de migração ainda emite aviso Drift sobre múltiplas instâncias em memória; os casos concluem. Flutter 3.50.3 / Dart 3.14.3 disponível em `E:\dev\flutter`. Linha de base estrutural anterior: 52,54% (não é cobertura de regras).
-- **Código:** `lib/data/database.dart` concentra schema e operações de muitas áreas; tabelas de cartão usam SQL fora do schema Drift. Schema local está na versão 6, com alocações despesa → receita, fontes nomeadas e anexos locais de recibo.
+- **Testes:** uma execução completa anterior à meta demo de compra e aos estados de erro da lista passou com **211 testes, 0 falhas**. Nesta revisão passaram 36 testes focados; a suíte completa ficou parada por 1min06s no teste existente de exclusão de conta e foi interrompida sem resultado. O harness de migração avisa sobre múltiplas instâncias Drift em memória. Flutter 3.50.3 / Dart 3.14.3 disponível em `E:\dev\flutter`. Linha de base estrutural anterior: 52,54% (não é cobertura de regras).
+- **Código:** `lib/data/database.dart` concentra schema e operações de muitas áreas; tabelas de cartão usam SQL fora do schema Drift. Schema local está na versão 8, com alocações despesa → receita, fontes nomeadas e anexos locais de recibo.
+- **Compras e metas:** schema Drift v8. A lista `shopping_list_items` (v7) funciona offline com quantidade, marcação e exclusão lógica; metas `savings` e `purchase` (v8) têm alvo, prazo, aportes e progresso. O demo inclui metas de compra concluída e em andamento. Para sincronização, aplique as migrações `202612210001_shopping_list_items.sql` e `202612210002_purchase_goals.sql` no Supabase.
 - **Docs:** a estrutura para regras, arquitetura, testes, inventário, README e tarefas foi criada/adaptada dos projetos vizinhos. O README já aponta os assets WASM/worker presentes em `web/` e não os descreve como ausentes.
 - **Marca/UI:** paleta atual é verde `#0E9F6E` com temas claro/escuro. Logo SVG, favicon, manifest e README usam a identidade FinaMind; a marca ainda não está integrada aos ícones nativos nem ao cabeçalho do app. Capturas reais com dados de demo seguem pendentes.
 - **Segurança do demo:** a demonstração agora usa o banco separado `finamind_demo`; alternar entre demo e perfil real não apaga nem sobrescreve os dados reais. Os exemplos não exigem contas integradas, credenciais ou conexão externa. O demo fica persistido localmente para abrir novamente.
@@ -32,9 +33,9 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 
 ### P1 — qualidade e arquitetura
 
-- [x] Validar alterações: suíte completa após anexos e purge — 206 testes passaram, 0 falhas. `flutter analyze --no-pub` não mostrou erros de compilação; registrou 58 informações/depreciações, principalmente do Flutter 3.50.3. Cobertura estrutural anterior é 52,54%.
+- [x] Validar alterações: suíte completa após anexos e purge — 211 testes passaram, 0 falhas. `flutter analyze --no-pub` não mostrou erros de compilação; registrou 61 informações/depreciações, principalmente do Flutter 3.50.3. Cobertura estrutural anterior é 52,54%.
 - [x] Rodar `flutter test --coverage` e documentar a linha de base real; em 20/12/2026, 200 testes passaram e o LCOV registrou 6.170 de 11.744 linhas executáveis (52,54%). Essa medida é estrutural, não prova cobertura de regras de negócio; ver `docs/testing/regra-obrigatoria-de-testes.md`.
-- [ ] Testar migrações de bancos v1/v2; migração v3→v6 tem teste de preservação da transação, novas tabelas e colunas. Documentar que cartões são SQL manual e não têm migração de schema versionada pelo Drift.
+- [ ] Testar migrações de bancos v1/v2; migração v3→v8 tem teste de preservação da transação, novas tabelas e colunas. Documentar que cartões são SQL manual e não têm migração de schema versionada pelo Drift.
 - [ ] Trazer cartões, compras e parcelas para tabelas Drift versionadas com migração aditiva e testes de preservação.
 - [ ] Extrair schema/DAOs por domínio gradualmente, iniciando pelo domínio de transações; preservar API, centavos e transações atômicas.
 - [ ] Medir comportamento offline, Supabase sem credenciais, falha de rede, conflito/last-write-wins e exclusões/restauração.
@@ -61,13 +62,13 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 - [x] Mostrar no relatório e PDF gastos atribuídos por recebimento e total sem origem; a conta pagadora não é usada para inferir a origem.
 - [x] Criar entidade nomeada de fonte de renda, associar vários recebimentos e consolidar recebidos/gastos atribuídos por fonte no relatório e PDF. Migração Drift v4→v5; teste focado incluído. Migração Supabase versionada, ainda não aplicada em projeto real.
 - [x] Confirmar a semântica de PIX: para transferência manual entre contas próprias, descrição/nota identificam “Pix” sem campo ou integração bancária adicional; preservar origem, destino e exclusão de renda/despesa. Testes de saldo e de realocação total/parcial cobrem a regra; decisão e referência open source estão em `docs/pesquisa-open-source.md`.
-- [ ] Definir tratamento de despesa sem origem e de conta com saldo misturado; não inferir origem pelo nome da conta.
+- [x] Definir despesa sem origem como “não atribuída” e não inferir pela conta pagadora; o relatório mostra esse total separado. Vínculos são manuais e nunca presumem a origem de saldo misturado.
 
 ### P1 — recibo por foto ou texto
 
 - [x] Definir contrato textual: texto colado/manual sugere comércio, data e total revisáveis, funciona no web sem OCR nativo e só é salvo nas observações com escolha explícita.
-- [ ] Definir contrato de resultado OCR revisável para uso futuro em Android/iOS.
-- [ ] Revisar origem, dependências, licença e segurança do `google_mlkit_text_recognition` antes de adotar; candidato atual só declara Android/iOS e não é mantido pelo Google.
+- [x] Definir contrato de OCR como texto preliminar que preenche comércio, data e total revisáveis; só a ação explícita de salvar registra a despesa.
+- [x] Revisar opções OCR open source: `google_mlkit_text_recognition` só declara Android/iOS; `tesseract_ocr` 0.6.0 tem BSD-3-Clause e lista Android/iOS/Linux/macOS/Web, mas exige assets `.traineddata` e carrega Tesseract.js via CDN por padrão na Web. Nenhum pacote foi adotado antes de medir modelo/qualidade pt-BR e resolver carga local web; ver `docs/pesquisa-open-source.md`.
 - [x] Aceitar texto colado/digitado no editor de despesa e sugerir comércio/data/valor editáveis; texto bruto só vai às observações se a pessoa marcar a opção e recebe aviso sobre sync.
 - [x] Anexar foto opcional local à despesa sem sincronizá-la por padrão; uma imagem até 8 MB é salva no SQLite junto da transação, exibida ao editar e pode ser removida. Testes cobrem gravação/substituição/remoção, validação e editor; seleção real de câmera/galeria ainda requer aparelho.
 - [ ] Avaliar OCR local no dispositivo como sugestão de estabelecimento, data, total e itens; sempre exigir revisão/confirmar antes de gravar.
@@ -88,6 +89,13 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 - [x] Mostrar entrada do demo em Ajustes e botão em telas vazias, sem integração ou credenciais; o perfil demo é isolado do perfil real e a sincronização em nuvem fica indisponível durante o demo.
 
 ## O que já funciona (inventário de código/testes; confirmar visualmente ao iniciar)
+
+### Lista de compras
+
+- [x] Adicionar, marcar/desmarcar e remover itens com quantidade livre; dados persistem offline no SQLite e migram de schema v6 para v7; metas de compra com tipo `purchase` estão no schema v8.
+- [x] Mostrar carregamento e falha de leitura explicitamente; erros ao adicionar, marcar e remover mostram mensagem em português.
+- [x] Integrar à navegação por rail/drawer e à sync opcional; teste cobre fluxo de UI, persistência e validações.
+- [ ] Validar sync em projeto Supabase com duas contas depois de aplicar a migração; depende de projeto/credenciais de teste configurados.
 
 - Contas, categorias, subcategorias, receitas, despesas e transferências.
 - Lançamento manual de receita/despesa com valor, categoria, data, conta, descrição e nota; transferência entre contas com nota genérica.
@@ -120,4 +128,17 @@ O inventário acima vem de código e testes existentes. Não é confirmação de
 - [ ] Executar migração contra projeto Supabase real e validar isolamento entre duas contas, sessões expiradas e reconexão; essa integração remota permanece não verificada.
 - [ ] Validar plataforma Web/WASM em navegador limpo e Android em aparelho/emulador.
 
-Verificação em 20/12/2026: `flutter test --no-pub --reporter compact` — **206 testes passaram, 0 falhas**. `flutter analyze --no-pub` encontrou **58 informações/depreciações e nenhum erro de compilação** (retorno 1 por informações). O build web release após a introdução do picker compilou; a seleção em navegador/aparelho ainda requer confirmação real.
+Verificação anterior em 20/12/2026: `flutter test --no-pub --reporter compact` — **206 testes passaram, 0 falhas**. `flutter analyze --no-pub` encontrou **58 informações/depreciações e nenhum erro de compilação** (retorno 1 por informações). O build web release após a introdução do picker compilou; a seleção em navegador/aparelho ainda requer confirmação real.
+
+## Próxima validação local (20/12/2026)
+
+- [x] Adicionar lista de compras offline; persistência, validação, marcação e migração v3→v8 cobertas por `test/shopping_list_test.dart` e `test/database_test.dart`.
+- [x] Criar migração remota da lista com RLS por usuário; não aplicada a projeto real.
+- [ ] Revisar a suíte completa após as mudanças: a execução mais recente foi interrompida após 1min06s no teste existente de exclusão de conta, sem falha reportada; os 36 testes focados de compras, metas, demo e migração passaram.
+- [x] Compilar o build web release atualizado com `--output E:\temp\finamind-web-v8-build`; concluído em 441,6 s. O runtime em sessão limpa/recarga ainda precisa de inspeção no navegador.
+- [x] Criar meta tipada de compra com alvo, prazo/aportes e progresso; migração aditiva v7→v8 preserva metas existentes como `savings` e testes cobrem persistência e criação pela UI.
+- [ ] Confirmar câmera/galeria e recuperação do picker num Android físico/emulador; ausência de alvo local deve ficar registrada como bloqueio ambiental.
+- [ ] Aplicar as migrações de alocação, fontes e lista a projeto Supabase de teste e executar isolamento entre usuários, reconexão e sessões expiradas.
+- [ ] Mover cartões/compras/parcelas para tabelas Drift com tipos e migrações, preservando os valores de data em milissegundos usados pelo código atual.
+- [ ] Avaliar OCR nativo com evidência de licença/manutenção/segurança e validar em aparelho; o parser atual só trata texto digitado/colado.
+- [ ] Inspecionar Web/WASM em sessão limpa, recarga e persistência e anexar capturas reais ao README quando o navegador estiver disponível.

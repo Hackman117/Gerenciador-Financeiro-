@@ -206,6 +206,7 @@ class Budgets extends Table {
 class Goals extends Table {
   TextColumn get id => text()();
   TextColumn get name => text().withLength(min: 1, max: 80)();
+  TextColumn get goalType => text().withDefault(const Constant('savings'))();
   IntColumn get targetAmount => integer()();
   IntColumn get savedAmount => integer().withDefault(const Constant(0))();
   DateTimeColumn get deadline => dateTime().nullable()();
@@ -241,6 +242,21 @@ class Settings extends Table {
 
   @override
   Set<Column> get primaryKey => {key};
+}
+
+@DataClassName('ShoppingListItem')
+class ShoppingListItems extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text().withLength(min: 1, max: 120)();
+  TextColumn get quantity => text().withDefault(const Constant('1'))();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  BoolColumn get checked => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
 }
 
 class FundingAllocationInput {
@@ -280,6 +296,7 @@ const int maxReceiptAttachmentBytes = 8 * 1024 * 1024;
     Goals,
     GoalContributions,
     Settings,
+    ShoppingListItems,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -299,7 +316,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -322,6 +339,8 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(transactions, transactions.incomeSourceId);
       }
       if (from < 6) await m.createTable(receiptAttachments);
+      if (from < 7) await m.createTable(shoppingListItems);
+      if (from < 8) await m.addColumn(goals, goals.goalType);
       await _ensureCreditTables();
     },
   );
@@ -540,6 +559,74 @@ class AppDatabase extends _$AppDatabase {
   Future<void> upsertContributionFromRemote(GoalContributionsCompanion data) =>
       into(goalContributions).insertOnConflictUpdate(data);
 
+  Future<void> upsertShoppingListItemFromRemote(
+    ShoppingListItemsCompanion data,
+  ) =>
+      into(shoppingListItems).insertOnConflictUpdate(data);
+
+  Stream<List<ShoppingListItem>> watchShoppingItems() =>
+      (select(shoppingListItems)
+            ..where((item) => item.deletedAt.isNull())
+            ..orderBy([
+              (item) => OrderingTerm.asc(item.checked),
+              (item) => OrderingTerm.asc(item.name),
+            ]))
+          .watch();
+
+  Future<List<ShoppingListItem>> getShoppingItems() =>
+      (select(shoppingListItems)
+            ..where((item) => item.deletedAt.isNull())
+            ..orderBy([
+              (item) => OrderingTerm.asc(item.checked),
+              (item) => OrderingTerm.asc(item.name),
+            ]))
+          .get();
+
+  Future<void> saveShoppingItem({
+    String? id,
+    required String name,
+    String quantity = '1',
+    String note = '',
+  }) async {
+    final cleanName = name.trim();
+    final cleanQuantity = quantity.trim();
+    if (cleanName.isEmpty || cleanName.length > 120) {
+      throw ArgumentError('Informe um item com até 120 caracteres.');
+    }
+    if (cleanQuantity.isEmpty || cleanQuantity.length > 40) {
+      throw ArgumentError('Informe uma quantidade com até 40 caracteres.');
+    }
+    final now = _now;
+    final itemId = id ?? newId();
+    await into(shoppingListItems).insertOnConflictUpdate(
+      ShoppingListItemsCompanion.insert(
+        id: itemId,
+        name: cleanName,
+        quantity: Value(cleanQuantity),
+        note: Value(note.trim()),
+        createdAt: Value(now),
+        updatedAt: Value(now),
+        deletedAt: const Value(null),
+      ),
+    );
+  }
+
+  Future<void> setShoppingItemChecked(String id, bool checked) =>
+      (update(shoppingListItems)..where((item) => item.id.equals(id))).write(
+        ShoppingListItemsCompanion(
+          checked: Value(checked),
+          updatedAt: Value(_now),
+        ),
+      );
+
+  Future<void> deleteShoppingItem(String id) =>
+      (update(shoppingListItems)..where((item) => item.id.equals(id))).write(
+        ShoppingListItemsCompanion(
+          deletedAt: Value(_now),
+          updatedAt: Value(_now),
+        ),
+      );
+
   Future<bool> hasNewerSyncRow({
     required String table,
     required String id,
@@ -560,6 +647,7 @@ class AppDatabase extends _$AppDatabase {
       'income_sources',
       'transactions',
       'funding_allocations',
+      'shopping_list_items',
       'recurring_rules',
       'budgets',
       'goals',
@@ -595,6 +683,7 @@ class AppDatabase extends _$AppDatabase {
       'income_sources',
       'transactions',
       'funding_allocations',
+      'shopping_list_items',
       'recurring_rules',
       'budgets',
       'goals',
@@ -633,6 +722,7 @@ class AppDatabase extends _$AppDatabase {
       'income_sources',
       'transactions',
       'funding_allocations',
+      'shopping_list_items',
       'recurring_rules',
       'budgets',
       'goals',
@@ -2330,6 +2420,7 @@ class AppDatabase extends _$AppDatabase {
   Future<void> clearAllData() async {
     await delete(settings).go();
     await delete(fundingAllocations).go();
+    await delete(shoppingListItems).go();
     await delete(goalContributions).go();
     await delete(goals).go();
     await delete(budgets).go();

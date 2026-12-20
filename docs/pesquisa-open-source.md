@@ -252,3 +252,35 @@ exigem revisão e salvamento explícito. O byte array fica no Drift local, não 
 colunas sincronizadas, e pode ser removido ao editar. Exclusão lógica preserva
 o anexo para restauração; exclusão física usa a relação local da transação.
 Política de backup/exportação e OCR continuam itens separados.
+
+## Avaliação: lista de compras local-first
+
+**Data consultada: 21/12/2026.** Escopo: adicionar itens e quantidade, marcar o que já foi comprado, usar sem internet e não gerar automaticamente uma transação financeira.
+
+| Projeto | Evidência e adequação | Decisão |
+|---|---|---|
+| [TomBursch/KitchenOwl](https://github.com/TomBursch/kitchenowl) | O README do repositório descreve app Flutter, listas, offline parcial e sincronização multiusuário. GitHub informa licença AGPL-3.0 e histórico de 1.804 commits na página consultada; é evidência de atividade relevante. O projeto inclui backend Flask, receitas e plano de refeições, o que excede uma lista dentro de finanças. | **Referência de produto somente**: adicionar rápido e marcar itens durante a compra. Não copiar código nem adotar o backend; AGPL e custo de integração não servem ao escopo atual. |
+| [PatrykKozyra/smart-shopping-list](https://github.com/PatrykKozyra/smart-shopping-list) | Flutter, categorias, marcação na loja e resumo; a página mostra apenas 6 commits, 0 stars e não expõe licença no README apresentado. É mais próximo da interação, mas falta evidência de manutenção/licença clara. | **Rejeitar reuso de código**; não executar nem importar. A descrição funcional serve como referência de fluxo. |
+| Drift já usado no FinaMind | Flutter/Riverpod/Drift, migração local, sincronização incremental com tombstones e RLS já existentes. Não exige pacote ou servidor novo. | **Implementar de forma independente** em `shopping_list_items`, com quantidade livre, estado marcado e exclusão lógica; manter compra e despesa financeira como ações separadas. |
+
+### Decisão aplicada
+
+A lista fica offline no SQLite e pode sincronizar quando o Supabase estiver configurado. A migração remota tem RLS por usuário, mas precisa ser aplicada e validada num projeto de teste antes de ativar esse fluxo com contas reais. Não há associação automática com receitas, despesas ou cartões.
+
+## Avaliação: meta explícita de compra
+
+**Data consultada: 21/12/2026.** Escopo: diferenciar “quero juntar dinheiro” de “quero comprar este item”, mantendo valor alvo, aportes e progresso no banco local.
+
+| Referência | Evidência/licença/compatibilidade | Decisão |
+|---|---|---|
+| [Ezherielll/plan_wise](https://github.com/Ezherielll/plan_wise) | A busca do GitHub descreve app Flutter local-first com objetivos, depósitos e progresso automático; o README declara MIT. É referência de finanças mais próxima da stack e mantém meta de economia separada de orçamento. O estado de manutenção e compatibilidade de código com Drift precisa de revisão adicional; nada foi baixado/executado. | **Usar só como referência** para manter alvo + contribuições e separar o tipo do objetivo. Não copiar código. |
+| [Pool-Of-Tears/GreenStash](https://github.com/Pool-Of-Tears/GreenStash) | App Android nativo sob MIT com valor alvo, depósitos/retiradas e histórico; não é Flutter nem multiplataforma do FinaMind. | **Referência de comportamento**; não trazer dependência ou arquitetura Android paralela. |
+| Metas existentes no FinaMind | Drift já guarda valor alvo, prazo, aportes e progresso. Um `goal_type` aditivo distingue objetivos de compra e mantém bancos antigos como metas de economia. | **Estender o modelo atual**: opção “Compra” permite informar produto e custo; aportes continuam explícitos. Compra marcada como concluída não lança despesa automaticamente. Migração remota permanece opcional e protegida por RLS existente. |
+
+### Decisão aplicada
+
+Adicionar `goal_type` com valores `savings` (padrão) e `purchase`, migração local v7→v8 e migração Supabase aditiva. A tela sinaliza metas de compra e permite somar aportes; a realização da compra e o lançamento financeiro continuam ações separadas.
+
+## OCR de recibos: avaliação de pacote, sem adoção
+
+Consultado em 21/12/2026: [`tesseract_ocr` 0.6.0](https://pub.dev/packages/tesseract_ocr) declara licença BSD-3-Clause e suporte Android/iOS/Linux/macOS/Web; exige incluir os arquivos `.traineddata`, e a documentação informa que o motor web carrega Tesseract.js de CDN por padrão. [`google_mlkit_text_recognition` 1.0.3](https://pub.dev/packages/google_mlkit_text_recognition) declara suporte Android/iOS e não dá suporte a Web. A opção Tesseract é multiplataforma, mas os modelos aumentam o bundle e a rota web padrão requer rede externa. Não foi adicionada dependência: primeiro falta medir qualidade com recibos pt-BR e decidir modelo/licença/tamanho e hospedagem local do JS. O texto manual continua disponível.

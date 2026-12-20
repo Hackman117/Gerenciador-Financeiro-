@@ -147,7 +147,15 @@ class _GoalCard extends ConsumerWidget {
                 color: color.withValues(alpha: .12),
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: Icon(goal.completed ? Icons.emoji_events_rounded : Icons.flag_rounded, color: color, size: 24),
+              child: Icon(
+                goal.completed
+                    ? Icons.emoji_events_rounded
+                    : goal.goalType == 'purchase'
+                    ? Icons.shopping_bag_rounded
+                    : Icons.flag_rounded,
+                color: color,
+                size: 24,
+              ),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -157,6 +165,10 @@ class _GoalCard extends ConsumerWidget {
                   Row(
                     children: [
                       Expanded(child: Text(goal.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+                      if (goal.goalType == 'purchase') ...[
+                        const SizedBox(width: 6),
+                        const Chip(label: Text('Compra'), visualDensity: VisualDensity.compact),
+                      ],
                       Text(
                         '${(ratio * 100).toStringAsFixed(0)}%',
                         style: TextStyle(fontWeight: FontWeight.w800, color: color),
@@ -324,6 +336,7 @@ class _GoalEditorSheetState extends ConsumerState<_GoalEditorSheet> {
   final _target = TextEditingController();
   late int _color;
   late DateTime? _deadline;
+  late String _goalType;
 
   @override
   void initState() {
@@ -333,6 +346,7 @@ class _GoalEditorSheetState extends ConsumerState<_GoalEditorSheet> {
     if (g != null) MoneyField.format('${g.targetAmount}', _target);
     _color = g?.color ?? AppColors.categoryColors[1];
     _deadline = g?.deadline;
+    _goalType = g?.goalType ?? 'savings';
   }
 
   @override
@@ -352,11 +366,42 @@ class _GoalEditorSheetState extends ConsumerState<_GoalEditorSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(isEdit ? 'Editar meta' : 'Nova meta', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            Text(
+              isEdit
+                  ? 'Editar meta'
+                  : _goalType == 'purchase'
+                  ? 'Nova meta de compra'
+                  : 'Nova meta',
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 14),
-            TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nome', hintText: 'Ex.: Viagem, Reserva de emergência...')),
+            if (!isEdit) ...[
+              SegmentedButton<String>(
+                key: const ValueKey('goal_type_selector'),
+                segments: const [
+                  ButtonSegment(value: 'savings', label: Text('Guardar'), icon: Icon(Icons.savings_outlined)),
+                  ButtonSegment(value: 'purchase', label: Text('Compra'), icon: Icon(Icons.shopping_bag_outlined)),
+                ],
+                selected: {_goalType},
+                onSelectionChanged: (selection) => setState(() => _goalType = selection.first),
+              ),
+              const SizedBox(height: 14),
+            ],
+            TextField(
+              key: const ValueKey('goal_name'),
+              controller: _name,
+              decoration: InputDecoration(
+                labelText: _goalType == 'purchase' ? 'O que quer comprar?' : 'Nome',
+                hintText: _goalType == 'purchase'
+                    ? 'Ex.: Geladeira, computador...'
+                    : 'Ex.: Viagem, Reserva de emergência...',
+              ),
+            ),
             const SizedBox(height: 14),
-            MoneyField(label: 'Meta (valor total)', controller: _target),
+            MoneyField(
+              label: _goalType == 'purchase' ? 'Quanto custa?' : 'Meta (valor total)',
+              controller: _target,
+            ),
             const SizedBox(height: 14),
             InkWell(
               onTap: () async {
@@ -421,6 +466,7 @@ class _GoalEditorSheetState extends ConsumerState<_GoalEditorSheet> {
                   GoalsCompanion.insert(
                     id: id,
                     name: name,
+                    goalType: Value(_goalType),
                     targetAmount: target,
                     savedAmount: Value(widget.goal?.savedAmount ?? 0),
                     deadline: Value(_deadline),
