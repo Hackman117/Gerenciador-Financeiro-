@@ -16,10 +16,9 @@
 
 ---
 
-> **Estado visual:** o painel abriu no Edge e uma atualização mostrou carregamento transitório antes
-> de recuperar. O modo demo isolado inclui Bolsa Família, saldo CDL, dois cartões ativos,
-> transferências anotadas, contas, relatórios e metas de compra; os fluxos têm testes de dados e
-> widgets. A sessão limpa e capturas reais ainda aguardam validação; este README não apresenta mockups.
+> **Estado visual:** build web release aberto no Edge isolado; o modo demonstração foi carregado,
+> recarregado e voltou a mostrar os dados fictícios. As imagens abaixo são capturas reais do app,
+> sem dados pessoais. Recibos e validação Android seguem pendentes.
 
 ## Meta de conclusão
 
@@ -46,8 +45,23 @@ O FinaMind reúne o acompanhamento financeiro em um único lugar:
 |---|---|---|
 | Saldo, entradas e saídas, gráficos por período e movimentações recentes. | Receitas, despesas e transferências entre contas, com filtros e edição. | Orçamentos, metas, recorrências, cartões e relatórios. |
 
-**Capturas reais:** versão web release foi aberta e inspecionada com dados demo; a captura automatizada foi bloqueada pelo ambiente e não há ainda print nem GIF anexado.
-Veja o estado e os critérios em [`TAREFAS.md`](TAREFAS.md#p2--apresentacao-do-produto).
+**Panorama no modo demonstração** — dados fictícios, gráficos de gastos e receitas, contas, cartões e atalhos:
+
+![Panorama do FinaMind com dados fictícios e gráficos](docs/screenshots/dashboard-demo.png)
+
+**Outras telas** — cartões de crédito e lançamentos fictícios:
+
+<details>
+<summary>Ver cartões e transações</summary>
+
+![Cartões de crédito no modo demonstração](docs/screenshots/cartoes-demo.png)
+
+![Lista de transações no modo demonstração](docs/screenshots/transacoes-demo.png)
+
+</details>
+
+As capturas foram feitas no build web release em Edge isolado. A persistência do perfil demo foi
+confirmada após recarga. Um GIF animado de navegação ainda está pendente; veja [`TAREFAS.md`](TAREFAS.md#p2--apresentacao-do-produto).
 
 > A logo e os ícones vetoriais ficam em [`assets/finamind-logo.svg`](assets/finamind-logo.svg) e
 > [`web/icons/finamind.svg`](web/icons/finamind.svg). O manifest e o favicon já usam a identidade FinaMind.
