@@ -11,7 +11,7 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 - **Código:** `lib/data/database.dart` concentra schema e operações de muitas áreas; cartões/compras/parcelas agora estão declarados como tabelas Drift na versão 9, preservando as tabelas SQL e datas em milissegundos. As queries ainda usam SQL bruto e podem ser migradas gradualmente.
 - **Compras e metas:** schema Drift v9. A lista `shopping_list_items` (v7) funciona offline com quantidade, marcação e exclusão lógica; metas `savings` e `purchase` (v8) têm alvo, prazo, aportes e progresso. O demo inclui metas de compra concluída e em andamento. Para sincronização, aplique as migrações `202612210001_shopping_list_items.sql` e `202612210002_purchase_goals.sql` no Supabase.
 - **Docs:** a estrutura para regras, arquitetura, testes, inventário, README e tarefas foi criada/adaptada dos projetos vizinhos. O README já aponta os assets WASM/worker presentes em `web/` e não os descreve como ausentes.
-- **Marca/UI:** paleta atual é verde `#0E9F6E` com temas claro/escuro. Marca FinaMind aparece no shell de desktop/mobile e no favicon/ícone PWA SVG. O Android agora tem VectorDrawable para API 21+ e ícone adaptativo para API 26+, com camada monocromática disponível para Android 13+ (API 33); os XMLs passaram por parse estático, mas faltam build e inspeção no emulador. Ícones PNG de iOS continuam pendentes; capturas reais do painel, cartões e transações estão em `docs/screenshots/`.
+- **Marca/UI:** paleta atual é verde `#0E9F6E` com temas claro/escuro. Marca FinaMind aparece no shell de desktop/mobile e no favicon/ícone PWA SVG. O Android agora tem VectorDrawable para API 21+ e ícone adaptativo para API 26+, com camada monocromática disponível para Android 13+ (API 33); os XMLs passaram por parse estático, mas faltam build e inspeção no emulador. Os 15 PNGs iOS agora seguem o catálogo, têm dimensões verificadas e RGB sem canal alfa; compilação iOS não foi feita nesta máquina Windows. Capturas reais do painel, cartões e transações estão em `docs/screenshots/`.
 - **Segurança do demo:** a demonstração agora usa o banco separado `finamind_demo`; alternar entre demo e perfil real não apaga nem sobrescreve os dados reais. Os exemplos não exigem contas integradas, credenciais ou conexão externa. O demo fica persistido localmente para abrir novamente.
 - **Reabertura do demo:** a escolha do perfil agora é gravada no banco primário. No bootstrap, o app restaura demo somente quando ele estava selecionado e o seed está válido; sair grava perfil real, mantendo exemplos guardados sem reativá-los.
 - **Acesso ao demo:** no perfil vazio, o Panorama agora mostra “Veja o FinaMind em ação” e o botão de carregar demo antes dos gráficos. O botão antigo ao fim da lista permanece como atalho.
@@ -51,12 +51,12 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 ### P2 — apresentação do produto
 
 - [x] Tirar capturas reais sem dados pessoais do painel com gráficos, transações e cartões no build web release; revisar visualmente os três arquivos em `docs/screenshots/`. Contas e recibos ainda não têm captura dedicada.
-- [ ] Criar GIF de navegação com telas reais e inserir no README; falta ferramenta local de codificação GIF. Não instalar dependência sem avaliação open source/licença e custo.
+- [x] Criar GIF de navegação com três telas reais, revisar o resultado e inserir no README; o arquivo `docs/screenshots/demo-tour.gif` tem 720×500 px, três quadros e 52 KB. Gerado em ferramenta temporária fora da stack do app após revisão de licença, código e dependências (avaliação em `docs/pesquisa-open-source.md`).
 - [x] Integrar a marca no shell desktop/mobile e atualizar favicon/manifest PWA com a marca SVG; testes de widget cobrem shell desktop e drawer móvel. Comparação open source em `docs/pesquisa-open-source.md` justifica não adicionar `flutter_svg` para desenhar um único símbolo simples.
 - [x] Criar os recursos nativos de launcher Android com VectorDrawable, adaptive icon e variante monocromática, mantendo a mesma marca vetorial sem pacote. XML bem-formado foi verificado; build e teste visual no emulador estão pendentes pelo bloqueio NDK.
-- [ ] Gerar e validar os PNGs nativos iOS em tamanhos pequenos; rasterização e revisão visual continuam pendentes.
+- [x] Gerar os 15 PNGs do catálogo iOS a partir do símbolo FinaMind; validar dimensões de cada entrada `Contents.json`, canal RGB sem alfa e revisar visualmente o ícone de 20 px e o de 1024 px. A compilação Xcode permanece não medida porque este ambiente é Windows.
 - [ ] Rever cores, tipografia, gráficos, estados vazios e o widget/componente apontado pelo usuário em Edge e Android; definir exatamente qual widget na revisão visual.
-- [x] Atualizar README com funcionalidades implementadas, setup, plataformas verificadas, testes conhecidos, limites, links aos documentos e três capturas reais revisadas; GIF continua pendente.
+- [x] Atualizar README com funcionalidades implementadas, setup, plataformas verificadas, testes conhecidos, limites, links aos documentos, três capturas reais e GIF animado revisado.
 - [x] Criar primeira logo SVG e integrar no README, favicon e manifest web.
 - [x] Documentar a avaliação inicial: manter Flutter local-first; não criar Node/Vercel ou servidor no PC sem requisito comprovado.
 
@@ -150,7 +150,7 @@ Verificação anterior em 20/12/2026: `flutter test --no-pub --reporter compact`
 - [ ] Aplicar as migrações de alocação, fontes e lista a projeto Supabase de teste e executar isolamento entre usuários, reconexão e sessões expiradas.
 - [x] Declarar cartões/compras/parcelas como tabelas Drift tipadas na versão 9, preservando timestamps. [ ] Migrar gradualmente as queries para Drift e ampliar validação de bancos históricos.
 - [ ] Validar OCR nativo implementado com evidência de licença/manutenção/segurança em aparelho; o serviço e a sugestão revisável já têm testes locais, falta medir reconhecimento real.
-- [ ] Inspecionar Web/WASM em sessão limpa, recarga e persistência e anexar capturas reais ao README quando o navegador estiver disponível.
+- [x] Anexar ao README capturas reais do Panorama, Cartões e Transações e GIF animado, feitos no build Web release; a recarga do perfil demo persistiu no Edge isolado. Inspeção Web/WASM em sessão limpa continua pendente.
 
 ### Validação OCR local (20/12/2026)
 

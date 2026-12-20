@@ -61,12 +61,15 @@ O FinaMind reúne o acompanhamento financeiro em um único lugar:
 </details>
 
 As capturas foram feitas no build web release em Edge isolado. A persistência do perfil demo foi
-confirmada após recarga. Um GIF animado de navegação ainda está pendente; veja [`TAREFAS.md`](TAREFAS.md#p2--apresentacao-do-produto).
+confirmada após recarga. Esta sequência animada alterna entre Panorama, Transações e Cartões:
+
+![Demonstração animada das telas do FinaMind](docs/screenshots/demo-tour.gif)
 
 > A logo e os ícones vetoriais ficam em [`assets/finamind-logo.svg`](assets/finamind-logo.svg) e
 > [`web/icons/finamind.svg`](web/icons/finamind.svg). O manifest e o favicon já usam a identidade FinaMind.
 > O símbolo também está no cabeçalho móvel e no menu de navegação desktop. Android usa recursos vetoriais nativos
-> e ícone adaptativo; build e inspeção no emulador continuam pendentes. Os PNGs do catálogo iOS ainda aguardam rasterização.
+> e ícone adaptativo; build e inspeção no emulador continuam pendentes. O catálogo iOS contém os 15 PNGs
+> dimensionados conforme `Contents.json`, sem canal alfa. A compilação e inspeção iOS exigem Xcode e não foram validadas nesta máquina Windows.
 
 # FinaMind — Gerenciador Financeiro Pessoal
 

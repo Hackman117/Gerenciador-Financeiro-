@@ -14,6 +14,17 @@ Para cada necessidade, registre:
 
 Não use estrelas, downloads ou texto promocional como prova de qualidade. Revise licença e origem antes de copiar; preserve avisos e atribuição exigidos. Inspecione código baixado antes de executá-lo. Se licença/procedência for incerta, implemente de forma independente. Uma pesquisa anterior só vale se necessidade, versão e compatibilidade continuarem iguais.
 
+## Avaliação: GIF de navegação para documentação
+
+**Data consultada: 20/12/2026.** Escopo restrito a gerar um artefato visual temporário para o README, a partir de capturas do app; não adicionar tecnologia ao Flutter nem ao produto.
+
+| Referência | Evidência e licença | O que pode ensinar | Decisão para FinaMind |
+|---|---|---|---|
+| [mattdesl/gifenc](https://github.com/mattdesl/gifenc) 1.0.3 | JavaScript puro, suporte declarado a GIF animado, Node e navegador; MIT; nenhuma dependência de runtime. O repositório tem testes de geração Node, mas se descreve como WIP e a atividade pública mais recente encontrada foi em 19/09/2024. O pacote e trechos de `src/index.js`/LZW foram inspecionados antes da execução. | Codificação em quadros completos, paleta indexada, atraso e repetição configuráveis. | **Usar só para este artefato**, numa instalação temporária fora do repositório. O escopo pequeno e sem dependências justifica o uso apesar da manutenção esparsa; não incluir no app nem copiar código-fonte. |
+| [pngjs/pngjs](https://github.com/pngjs/pngjs) 7.0.0 | MIT, JavaScript sem dependências; documentação descreve decoder síncrono, testes com PNG Suite e histórico de 259 commits observado na consulta. O parser entregue no pacote foi inspecionado. | Ler as capturas PNG sem adicionar ferramentas nativas ou modificar os originais. | **Usar só na conversão temporária**, fora do app e do `pubspec`; removível após a tarefa. |
+
+O GIF `docs/screenshots/demo-tour.gif` deriva das capturas reais revisadas `dashboard-demo.png`, `transacoes-demo.png` e `cartoes-demo.png`, reduzidas a 720×500 e 128 cores para limitar tamanho. O artefato ocupa cerca de 52 KB. Nenhum pacote, script de geração ou código dessas bibliotecas foi adicionado ao produto.
+
 ## Avaliação inicial: sincronização opcional
 
 **Data consultada: 19/12/2026.** Escopo: sincronizar SQLite local com Supabase/PostgreSQL sem exigir conexão e receber avisos entre aparelhos. FinaMind usa `supabase_flutter` 2.x e tem migração SQL inicial própria; sync real entre duas instalações ainda não foi verificado.
