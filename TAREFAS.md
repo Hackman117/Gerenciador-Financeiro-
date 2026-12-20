@@ -39,9 +39,11 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 - [x] Testar migrações de bancos v1/v2; testes percorrem v1→v9 e v2→v9 e preservam um lançamento de 4.321 centavos, descrição e colunas adicionadas.
 - [x] Declarar cartões, compras e parcelas como tabelas Drift na v9; teste v8→v9 confirma preservação de valores e timestamps em milissegundos. A troca das queries SQL por consultas/companions Drift segue pendente.
 - [ ] Extrair schema/DAOs por domínio gradualmente, iniciando pelo domínio de transações; preservar API, centavos e transações atômicas.
-- [ ] Medir comportamento offline, Supabase sem credenciais, falha de rede, conflito/last-write-wins e exclusões/restauração.
+- [x] Cobrir localmente Supabase sem credenciais, falha de push/pull, retry, mudança/expiração de sessão, isolamento local por usuário, concorrência de `updated_at` e reconciliação de categorias/contas. Casos testados em `test/sync_engine_test.dart`.
+- [ ] Validar sincronização remota real com duas contas, reconexão, exclusões/restauração e sessão expirada em um projeto Supabase de teste.
 - [ ] Criar smoke real de Web/WASM e Android; marcar plataforma/plugin não testado como “não medido”.
-- [x] Criar CI com análise, 212 testes e build web; primeira execução hospedada em 20/12/2026 passou em 3min19s (commit `2aec909`). O workflow usa action open source, permissão somente leitura e cancelamento de execuções redundantes. A correção posterior das versões Android ainda precisa de uma segunda execução.
+- [x] Criar CI com análise, suíte completa e build web; primeira execução hospedada em 20/12/2026 passou em 3min19s (commit `2aec909`). O workflow usa action open source, permissão somente leitura e cancelamento de execuções redundantes. As versões Android atualizadas ainda aguardam o resultado da segunda execução.
+- [ ] CI do commit `a74695e` foi disparado no push; GitHub ainda mostra execução em andamento e não disponibilizou resultado/logs.
 
 ### P2 — apresentação do produto
 
