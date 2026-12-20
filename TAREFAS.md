@@ -5,6 +5,7 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 ## Situação observada
 
 - **App / primeira abertura:** o debug do Flutter no Edge falhou ao conectar o cliente de depuração por WebSocket, deixando recursos Dart em `ERR_CONNECTION_REFUSED`. O build web release servido em `http://localhost:8766` abriu o FinaMind; o painel foi visto e a demonstração foi carregada e encerrada visualmente.
+- **Sessão atual do navegador:** uma aba de demonstração em `127.0.0.1:8767` mostrou a tela de Transações com lançamentos fictícios. A tentativa de inspecionar após recarga expirou na captura da árvore DOM; a segunda captura também falhou. Isso não valida recarga/persistência, e ainda precisamos reproduzir com uma sessão do app acessível e logs do navegador.
 - **Inicialização:** `main()` agora mostra uma tela de progresso antes de aguardar locale e banco. Após 30 segundos ou erro, oferece mensagem e nova tentativa. Isso evita uma página branca silenciosa, mas o defeito específico do servidor de debug/WebSocket continua sendo investigado. O Drift web ainda usa `sqlite3.wasm`/`drift_worker.js`.
 - **Testes:** em 20/12/2026, suíte completa passou com **217 testes, 0 falhas** em 2min48s. `flutter analyze --no-pub --no-fatal-infos` não encontrou erros de compilação e listou 61 informações/depreciações. O harness ainda avisa sobre múltiplas instâncias Drift em testes. Cobertura estrutural anterior é 52,54% e não mede cobertura das regras. Flutter 3.50.3 / Dart 3.14.3 disponível em `E:\dev\flutter`.
 - **Código:** `lib/data/database.dart` concentra schema e operações de muitas áreas; cartões/compras/parcelas agora estão declarados como tabelas Drift na versão 9, preservando as tabelas SQL e datas em milissegundos. As queries ainda usam SQL bruto e podem ser migradas gradualmente.
@@ -25,6 +26,7 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 - [x] Confirmar que o servidor local serviu a aplicação e que o Edge mostrou o shell/painel pelo menos uma vez.
 - [x] Reproduzir a espera transitória ao atualizar o Edge: o próximo quadro mostrou o painel; travamento persistente ainda não reproduzido.
 - [ ] Abrir sessão limpa e guardar console/logs do navegador sem ruído de extensão.
+- [ ] Repetir teste de recarga/persistência numa sessão que permita capturar DOM e console; a aba atual `127.0.0.1:8767` travou na captura DOM após a recarga.
 - [ ] Instrumentar e diagnosticar `dashboardProvider` (queries agregadas e `.first` das streams) e conexão Drift/WASM; identificar por que o cliente debug falha via WebSocket no Edge.
 - [x] Garantir um primeiro quadro visível durante inicialização, com loading, erro recuperável e timeout; testes de widget cobrem progresso, falha, nova tentativa e timeout.
 - [ ] Fazer abertura estável em duas sessões/recargas no Edge usando o fluxo debug e comparar com o build release.
