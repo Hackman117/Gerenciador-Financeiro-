@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'helpers/seed.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late AppDatabase primary;
   late AppDatabase demo;
   late ProviderContainer container;
