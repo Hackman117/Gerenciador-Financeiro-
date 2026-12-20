@@ -16,9 +16,9 @@
 ---
 
 > **Estado visual:** o painel abriu no Edge e uma atualização mostrou carregamento transitório antes
-> de recuperar. O modo demo isolado agora inclui Bolsa Família, saldo CDL, dois cartões ativos,
-> transferências anotadas, contas e relatórios; os fluxos têm testes de dados e widgets. Uma sessão
-> limpa de navegador e capturas reais ainda aguardam validação; este README não apresenta mockups.
+> de recuperar. O modo demo isolado inclui Bolsa Família, saldo CDL, dois cartões ativos,
+> transferências anotadas, contas, relatórios e metas de compra; os fluxos têm testes de dados e
+> widgets. A sessão limpa e capturas reais ainda aguardam validação; este README não apresenta mockups.
 
 ## Prévia do produto
 
@@ -28,7 +28,7 @@ O FinaMind reúne o acompanhamento financeiro em um único lugar:
 |---|---|---|
 | Saldo, entradas e saídas, gráficos por período e movimentações recentes. | Receitas, despesas e transferências entre contas, com filtros e edição. | Orçamentos, metas, recorrências, cartões e relatórios. |
 
-**Capturas reais:** versão web release aberta e inspecionada com dados demo; arquivos de captura para o README ainda estão pendentes.
+**Capturas reais:** versão web release foi aberta e inspecionada com dados demo; a captura automatizada foi bloqueada pelo ambiente e não há ainda print nem GIF anexado.
 Veja o estado e os critérios em [`TAREFAS.md`](TAREFAS.md#p2--apresentacao-do-produto).
 
 > A logo e os ícones vetoriais ficam em [`assets/finamind-logo.svg`](assets/finamind-logo.svg) e
@@ -251,7 +251,7 @@ dart run build_runner build     # regenerar o código do drift
 
 Os 23 arquivos em `test/` cobrem banco e dinheiro, contas, transações, lista de compras, categorias, botões/widgets,
 cartões e parcelas, autenticação/rotas, recorrências/metas, relatórios, dados de demo e smoke das
-telas. Uma execução completa anterior passou com **211 testes**. Nesta revisão, **36 testes focados** de compras, metas, demo e migração passaram; a tentativa de suíte completa ficou parada por 1min06s no teste existente de exclusão de conta e foi interrompida sem resultado. `flutter analyze --no-pub` encontrou **61 itens informativos/depreciação**, sem erros de compilação. Cobertura estrutural medida em **52,54%** (linha de base; não mede qualidade das regras). O inventário por
+telas. A execução completa mais recente passou com **212 testes e 0 falhas** (`flutter test --no-pub --reporter compact`, 21/12/2026). `flutter analyze --no-pub` concluiu sem erros de compilação e listou 61 informações/depreciações. A linha de base estrutural medida anteriormente foi **52,54%** (não mede qualidade das regras). O inventário por
 área está em [`docs/funcionalidades.md`](docs/funcionalidades.md), e a linha de base em
 [`docs/testing/regra-obrigatoria-de-testes.md`](docs/testing/regra-obrigatoria-de-testes.md).
 

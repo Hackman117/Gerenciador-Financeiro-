@@ -29,7 +29,16 @@ Não enfraquecer asserções, ignorar testes, reduzir thresholds para ficar verd
 
 ## Linha de base
 
-- Inventário estático atualizado em 21/12/2026: 23 arquivos `*_test.dart`; a execução completa mais recente passou com 211 casos.
+- Inventário estático atualizado em 21/12/2026: 23 arquivos `*_test.dart`; a execução completa mais recente passou com 212 casos.
+
+### Execução completa posterior
+
+Em 21/12/2026, `flutter test --no-pub --reporter compact` concluiu com **212
+testes e 0 falhas**. A execução levou 3 minutos e 55 segundos. Drift
+emitiu avisos de múltiplas instâncias `AppDatabase` em testes; apesar do aviso,
+a suíte terminou com sucesso. Tratar esses avisos como dívida do harness e
+verificar isolamento/concorrência antes de silenciá-los. Esta execução não
+atualiza a linha de base de cobertura, que exige `flutter test --coverage`.
 - Os testes cobrem contas, transações, orçamento/metas/recorrência, cartões, autenticação, banco, dados demo, relatórios, dinheiro, botões e smoke de telas.
 - Execução registrada em 19/12/2026: `flutter test --no-pub` — **155 testes passaram, 0 falhas**. `flutter analyze --no-pub` concluiu com **50 informações/avisos de depreciação** e nenhum erro de análise (retorno 1 por itens informativos).
 - Flutter/Dart neste ambiente: Flutter **3.50.3 stable**, Dart **3.14.3**. O projeto declara `sdk: ^3.13.5`.

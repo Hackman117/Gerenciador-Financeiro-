@@ -19,11 +19,55 @@ void main() {
     return rows.map((r) => r.read<String>('name')).toSet();
   }
 
-  test('schemaVersion = 8 (migração definida)', () {
-    expect(db.schemaVersion, 8);
+  test('schemaVersion = 9 (cartões e compras tipados no Drift)', () {
+    expect(db.schemaVersion, 9);
   });
 
-  test('migra o banco v3 até v8 e preserva as transações existentes', () async {
+  test('migra v8 para tabelas Drift e preserva cartão, compra e parcela', () async {
+    final oldDatabase = AppDatabase.forTesting(
+      NativeDatabase.memory(
+        setup: (raw) {
+          raw.execute('PRAGMA user_version = 8');
+          raw.execute('CREATE TABLE transactions (id TEXT NOT NULL PRIMARY KEY)');
+          raw.execute('''CREATE TABLE credit_cards (
+            id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, account_id TEXT NOT NULL,
+            credit_limit INTEGER NOT NULL DEFAULT 0, closing_day INTEGER NOT NULL DEFAULT 25,
+            due_day INTEGER NOT NULL DEFAULT 10, color INTEGER NOT NULL DEFAULT 4285430624,
+            active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL, deleted_at INTEGER)''');
+          raw.execute('''CREATE TABLE purchases (
+            id TEXT NOT NULL PRIMARY KEY, credit_card_id TEXT NOT NULL, category_id TEXT,
+            subcategory_id TEXT, establishment TEXT NOT NULL DEFAULT '', total_amount INTEGER NOT NULL DEFAULT 0,
+            installment_count INTEGER NOT NULL DEFAULT 1, installment_amount INTEGER NOT NULL DEFAULT 0,
+            purchase_date INTEGER NOT NULL, description TEXT NOT NULL DEFAULT '', paid INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER)''');
+          raw.execute('''CREATE TABLE purchase_parcels (
+            id TEXT NOT NULL PRIMARY KEY, purchase_id TEXT NOT NULL, installment_number INTEGER NOT NULL,
+            amount INTEGER NOT NULL, due_date INTEGER NOT NULL, paid INTEGER NOT NULL DEFAULT 0,
+            paid_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)''');
+          raw.execute("INSERT INTO credit_cards (id, name, account_id, credit_limit, created_at, updated_at) VALUES ('card-1', 'Cartão antigo', 'account-1', 50000, 1000, 2000)");
+          raw.execute("INSERT INTO purchases (id, credit_card_id, establishment, total_amount, installment_count, installment_amount, purchase_date, created_at, updated_at) VALUES ('purchase-1', 'card-1', 'Mercado', 12345, 3, 4115, 3000, 1000, 2000)");
+          raw.execute("INSERT INTO purchase_parcels (id, purchase_id, installment_number, amount, due_date, created_at, updated_at) VALUES ('parcel-1', 'purchase-1', 1, 4115, 4000, 1000, 2000)");
+        },
+      ),
+    );
+    addTearDown(oldDatabase.close);
+
+    final card = await oldDatabase.select(oldDatabase.creditCards).getSingle();
+    final purchase = await oldDatabase.select(oldDatabase.purchases).getSingle();
+    final parcel = await oldDatabase.select(oldDatabase.purchaseParcels).getSingle();
+    final version = await oldDatabase.customSelect('PRAGMA user_version').getSingle();
+
+    expect(version.read<int>('user_version'), 9);
+    expect(card.name, 'Cartão antigo');
+    expect(card.creditLimit, 50000);
+    expect(purchase.totalAmount, 12345);
+    expect(purchase.purchaseDate, 3000);
+    expect(parcel.amount, 4115);
+    expect(parcel.dueDate, 4000);
+  });
+
+  test('migra o banco v3 até v9 e preserva as transações existentes', () async {
     final oldDatabase = AppDatabase.forTesting(
       NativeDatabase.memory(
         setup: (raw) {
@@ -73,7 +117,7 @@ void main() {
         )
         .get();
 
-    expect(migrated.read<int>('user_version'), 8);
+    expect(migrated.read<int>('user_version'), 9);
     expect(tx.amount, 1234);
     expect(tx.description, 'Compra antes da migração');
     expect(allocationTable, hasLength(4));

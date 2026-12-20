@@ -26,7 +26,7 @@ Inventário revisado em 21/12/2026 pelo código, testes e compilação web relea
 
 ## Banco local e migrações
 
-Drift/SQLite é local-first. O schema atual é v8 e inclui `shopping_list_items` (v7) e `goals.goal_type` (v8). Migração v3→v8 preserva uma transação existente e valida as novas estruturas; migrações v1/v2 continuam pendentes.
+Drift/SQLite é local-first. O schema atual é v9 e inclui `shopping_list_items` (v7), `goals.goal_type` (v8) e declarações tipadas para tabelas de cartões/compras/parcelas (v9). Migração v3→v9 preserva transações existentes; o teste v8→v9 confirma os valores e datas em milissegundos dos dados de cartão. Migrações v1/v2 continuam pendentes.
 
 | Tabela Drift | Conteúdo principal |
 |---|---|

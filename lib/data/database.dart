@@ -259,6 +259,70 @@ class ShoppingListItems extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+@DataClassName('CreditCardRow')
+class CreditCards extends Table {
+  @override
+  String get tableName => 'credit_cards';
+
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get accountId => text()();
+  IntColumn get creditLimit => integer().withDefault(const Constant(0))();
+  IntColumn get closingDay => integer().withDefault(const Constant(25))();
+  IntColumn get dueDay => integer().withDefault(const Constant(10))();
+  IntColumn get color => integer().withDefault(const Constant(4285430624))();
+  BoolColumn get active => boolean().withDefault(const Constant(true))();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+  IntColumn get deletedAt => integer().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('PurchaseRow')
+class Purchases extends Table {
+  @override
+  String get tableName => 'purchases';
+
+  TextColumn get id => text()();
+  TextColumn get creditCardId => text()();
+  TextColumn get categoryId => text().nullable()();
+  TextColumn get subcategoryId => text().nullable()();
+  TextColumn get establishment => text().withDefault(const Constant(''))();
+  IntColumn get totalAmount => integer().withDefault(const Constant(0))();
+  IntColumn get installmentCount => integer().withDefault(const Constant(1))();
+  IntColumn get installmentAmount => integer().withDefault(const Constant(0))();
+  IntColumn get purchaseDate => integer()();
+  TextColumn get description => text().withDefault(const Constant(''))();
+  BoolColumn get paid => boolean().withDefault(const Constant(false))();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+  IntColumn get deletedAt => integer().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('PurchaseParcelRow')
+class PurchaseParcels extends Table {
+  @override
+  String get tableName => 'purchase_parcels';
+
+  TextColumn get id => text()();
+  TextColumn get purchaseId => text()();
+  IntColumn get installmentNumber => integer()();
+  IntColumn get amount => integer()();
+  IntColumn get dueDate => integer()();
+  BoolColumn get paid => boolean().withDefault(const Constant(false))();
+  IntColumn get paidAt => integer().nullable()();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 class FundingAllocationInput {
   final String incomeTransactionId;
   final int amount;
@@ -297,6 +361,9 @@ const int maxReceiptAttachmentBytes = 8 * 1024 * 1024;
     GoalContributions,
     Settings,
     ShoppingListItems,
+    CreditCards,
+    Purchases,
+    PurchaseParcels,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -316,7 +383,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -341,6 +408,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 6) await m.createTable(receiptAttachments);
       if (from < 7) await m.createTable(shoppingListItems);
       if (from < 8) await m.addColumn(goals, goals.goalType);
+      // As tabelas de cartões já eram criadas por SQL bruto em todas as
+      // instalações. A v9 apenas passa a tipá-las no Drift, sem recriar nem
+      // converter os timestamps em milissegundos já armazenados.
       await _ensureCreditTables();
     },
   );
