@@ -40,7 +40,7 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 - [ ] Extrair schema/DAOs por domínio gradualmente, iniciando pelo domínio de transações; preservar API, centavos e transações atômicas.
 - [ ] Medir comportamento offline, Supabase sem credenciais, falha de rede, conflito/last-write-wins e exclusões/restauração.
 - [ ] Criar smoke real de Web/WASM e Android; marcar plataforma/plugin não testado como “não medido”.
-- [ ] Estabelecer CI com análise, testes e build web; checkout Git disponível, falta revisar ação open source, permissões e custo de execução.
+- [ ] Confirmar a primeira execução do CI hospedado com análise, 212 testes e build web. Workflow versionado em `.github/workflows/ci.yml`; a action open source, permissões e custo foram revisados. O check remoto só existe depois de o push gerar a execução.
 
 ### P2 — apresentação do produto
 

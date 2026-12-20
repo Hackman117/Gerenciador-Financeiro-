@@ -10,6 +10,7 @@
 ![Dart](https://img.shields.io/badge/Dart-3.13%2B-0175C2?logo=dart&logoColor=white)
 ![Offline](https://img.shields.io/badge/uso-local--first-SQLite-0E9F6E)
 ![Testes](https://img.shields.io/badge/testes-Flutter%20test-4B7BEC)
+![CI](https://github.com/Hackman117/Gerenciador-Financeiro-/actions/workflows/ci.yml/badge.svg)
 
 </div>
 
