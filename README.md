@@ -51,7 +51,8 @@ Veja o estado e os critérios em [`TAREFAS.md`](TAREFAS.md#p2--apresentacao-do-p
 
 > A logo e os ícones vetoriais ficam em [`assets/finamind-logo.svg`](assets/finamind-logo.svg) e
 > [`web/icons/finamind.svg`](web/icons/finamind.svg). O manifest e o favicon já usam a identidade FinaMind.
-> O símbolo também está no cabeçalho móvel e no menu de navegação desktop; ícones nativos Android/iOS ainda aguardam os arquivos PNG próprios.
+> O símbolo também está no cabeçalho móvel e no menu de navegação desktop. Android usa recursos vetoriais nativos
+> e ícone adaptativo; build e inspeção no emulador continuam pendentes. Os PNGs do catálogo iOS ainda aguardam rasterização.
 
 # FinaMind — Gerenciador Financeiro Pessoal
 
