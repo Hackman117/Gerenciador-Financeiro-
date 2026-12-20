@@ -134,7 +134,8 @@ O inventário acima vem de código e testes existentes. Não é confirmação de
 - [x] Versionar schema/RLS para sincronizar linhas por usuário autenticado e manter anexos de recibo locais.
 - [x] Cobrir retry/idempotência, conflito de timestamp, exclusões e configuração ausente com testes focados.
 - [ ] Executar migração contra projeto Supabase real e validar isolamento entre duas contas, sessões expiradas e reconexão; essa integração remota permanece não verificada.
-- [ ] Validar plataforma Web/WASM em navegador limpo e Android em aparelho/emulador.
+- [x] Verificar manualmente o build release Web/WASM em Edge limpo e após recarga; o Panorama e o CTA do demo apareceram sem erros JS. Evidência e limites em `docs/testing/validacao-web-local-2026-12-20.md`.
+- [ ] Validar Android com SQLite nativo em aparelho/emulador e acrescentar smoke automatizado Web/WASM + Android; o teste manual Web release não cobre debug nem todos os plugins.
 
 Verificação anterior em 20/12/2026: `flutter test --no-pub --reporter compact` — **206 testes passaram, 0 falhas**. `flutter analyze --no-pub` encontrou **58 informações/depreciações e nenhum erro de compilação** (retorno 1 por informações). O build web release após a introdução do picker compilou; a seleção em navegador/aparelho ainda requer confirmação real.
 
@@ -150,7 +151,8 @@ Verificação anterior em 20/12/2026: `flutter test --no-pub --reporter compact`
 - [ ] Aplicar as migrações de alocação, fontes e lista a projeto Supabase de teste e executar isolamento entre usuários, reconexão e sessões expiradas.
 - [x] Declarar cartões/compras/parcelas como tabelas Drift tipadas na versão 9, preservando timestamps. [ ] Migrar gradualmente as queries para Drift e ampliar validação de bancos históricos.
 - [ ] Validar OCR nativo implementado com evidência de licença/manutenção/segurança em aparelho; o serviço e a sugestão revisável já têm testes locais, falta medir reconhecimento real.
-- [x] Anexar ao README capturas reais do Panorama, Cartões e Transações e GIF animado, feitos no build Web release; a recarga do perfil demo persistiu no Edge isolado. Inspeção Web/WASM em sessão limpa continua pendente.
+- [x] Anexar ao README capturas reais do Panorama, Cartões e Transações e GIF animado, feitos no build Web release; a recarga do perfil demo persistiu no Edge isolado. A primeira abertura em sessão limpa também foi vista; o fluxo debug e plataformas nativas continuam sem validação completa.
+- [ ] Revalidar build Web release após incluir a fixture de recibo demo (commit `4c8b0a9`). O build local padrão falhou ao acessar `build/web/assets`; uma tentativa em saída separada foi interrompida após longa ausência de progresso. Teste de seed e análise Dart focada passaram; CI desse commit ainda não foi confirmado.
 
 ### Validação OCR local (20/12/2026)
 
