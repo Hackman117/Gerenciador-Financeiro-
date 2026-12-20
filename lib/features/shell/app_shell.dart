@@ -59,7 +59,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   labelType: NavigationRailLabelType.all,
                   leading: Padding(
                     padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
-                    child: _Logo(),
+                    child: const _Logo(),
                   ),
                   destinations: _railDestinations,
                 ),
@@ -71,7 +71,17 @@ class _AppShellState extends ConsumerState<AppShell> {
       appBar: isWide
           ? null
           : AppBar(
-              title: const Text('FinaMind'),
+              title: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _FinaMindMark(
+                    key: ValueKey('finamind-mark-mobile'),
+                    size: 30,
+                  ),
+                  SizedBox(width: 10),
+                  Text('FinaMind'),
+                ],
+              ),
               leading: Builder(
                 builder: (context) => IconButton(
                   tooltip: 'Abrir navegação',
@@ -90,7 +100,20 @@ class _AppShellState extends ConsumerState<AppShell> {
                     const DrawerHeader(
                       child: Align(
                         alignment: Alignment.bottomLeft,
-                        child: Text('FinaMind', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _FinaMindMark(size: 40),
+                            SizedBox(width: 12),
+                            Text(
+                              'FinaMind',
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     for (var i = 0; i < _mobileLabels.length; i++)
@@ -144,24 +167,14 @@ class _AppShellState extends ConsumerState<AppShell> {
 }
 
 class _Logo extends StatelessWidget {
+  const _Logo();
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Column(
       children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            gradient: LinearGradient(
-              colors: [scheme.primary, scheme.primary.withValues(alpha: .7)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-          child: const Icon(Icons.savings_rounded, color: Colors.white, size: 26),
-        ),
+        const _FinaMindMark(size: 44),
         const SizedBox(height: 6),
         Text(
           'FinaMind',
@@ -170,6 +183,76 @@ class _Logo extends StatelessWidget {
       ],
     );
   }
+}
+
+class _FinaMindMark extends StatelessWidget {
+  const _FinaMindMark({super.key, required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Logotipo FinaMind',
+    image: true,
+    child: ExcludeSemantics(
+      child: CustomPaint(
+        size: Size.square(size),
+        painter: _FinaMindMarkPainter(),
+      ),
+    ),
+  );
+}
+
+class _FinaMindMarkPainter extends CustomPainter {
+  const _FinaMindMarkPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / 128;
+    canvas.save();
+    canvas.scale(scale, scale);
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(4, 4, 120, 120),
+        const Radius.circular(34),
+      ),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF16B981), Color(0xFF087451)],
+        ).createShader(const Rect.fromLTWH(4, 4, 120, 120)),
+    );
+
+    final markPaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 9
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final trend = Path()
+      ..moveTo(27, 78)
+      ..cubicTo(39, 77, 44, 61, 56, 61)
+      ..cubicTo(66, 61, 70, 71, 79, 71)
+      ..cubicTo(88, 71, 93, 58, 104, 52);
+    canvas.drawPath(trend, markPaint);
+
+    final arrow = Path()
+      ..moveTo(91, 52)
+      ..lineTo(105, 52)
+      ..lineTo(105, 66);
+    canvas.drawPath(arrow, markPaint);
+    canvas.drawCircle(
+      const Offset(27, 91),
+      5,
+      Paint()..color = const Color(0xFFD1FAE5),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _FinaMindMarkPainter oldDelegate) => false;
 }
 
 class _QuickFAB extends ConsumerWidget {

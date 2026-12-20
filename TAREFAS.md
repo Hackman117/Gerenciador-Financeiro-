@@ -6,11 +6,11 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 
 - **App / primeira abertura:** o debug do Flutter no Edge falhou ao conectar o cliente de depuração por WebSocket, deixando recursos Dart em `ERR_CONNECTION_REFUSED`. O build web release servido em `http://localhost:8766` abriu o FinaMind; o painel foi visto e a demonstração foi carregada e encerrada visualmente.
 - **Inicialização:** `main()` agora mostra uma tela de progresso antes de aguardar locale e banco. Após 30 segundos ou erro, oferece mensagem e nova tentativa. Isso evita uma página branca silenciosa, mas o defeito específico do servidor de debug/WebSocket continua sendo investigado. O Drift web ainda usa `sqlite3.wasm`/`drift_worker.js`.
-- **Testes:** em 21/12/2026, suíte completa passou com **215 testes, 0 falhas** em 2min03s. `flutter analyze --no-pub --no-fatal-infos` não encontrou erros de compilação e listou 61 informações/depreciações. O harness ainda avisa sobre múltiplas instâncias Drift em testes. Cobertura estrutural anterior é 52,54% e não mede cobertura das regras. Flutter 3.50.3 / Dart 3.14.3 disponível em `E:\dev\flutter`.
+- **Testes:** em 20/12/2026, suíte completa passou com **217 testes, 0 falhas** em 2min48s. `flutter analyze --no-pub --no-fatal-infos` não encontrou erros de compilação e listou 61 informações/depreciações. O harness ainda avisa sobre múltiplas instâncias Drift em testes. Cobertura estrutural anterior é 52,54% e não mede cobertura das regras. Flutter 3.50.3 / Dart 3.14.3 disponível em `E:\dev\flutter`.
 - **Código:** `lib/data/database.dart` concentra schema e operações de muitas áreas; cartões/compras/parcelas agora estão declarados como tabelas Drift na versão 9, preservando as tabelas SQL e datas em milissegundos. As queries ainda usam SQL bruto e podem ser migradas gradualmente.
 - **Compras e metas:** schema Drift v9. A lista `shopping_list_items` (v7) funciona offline com quantidade, marcação e exclusão lógica; metas `savings` e `purchase` (v8) têm alvo, prazo, aportes e progresso. O demo inclui metas de compra concluída e em andamento. Para sincronização, aplique as migrações `202612210001_shopping_list_items.sql` e `202612210002_purchase_goals.sql` no Supabase.
 - **Docs:** a estrutura para regras, arquitetura, testes, inventário, README e tarefas foi criada/adaptada dos projetos vizinhos. O README já aponta os assets WASM/worker presentes em `web/` e não os descreve como ausentes.
-- **Marca/UI:** paleta atual é verde `#0E9F6E` com temas claro/escuro. Logo SVG, favicon, manifest e README usam a identidade FinaMind; a marca ainda não está integrada aos ícones nativos nem ao cabeçalho do app. Capturas reais com dados de demo seguem pendentes.
+- **Marca/UI:** paleta atual é verde `#0E9F6E` com temas claro/escuro. Marca FinaMind agora aparece no shell de desktop/mobile, no favicon e no ícone PWA SVG. Os PNGs nativos Android/iOS ainda precisam ser gerados e conferidos. Capturas reais com dados de demo seguem pendentes.
 - **Segurança do demo:** a demonstração agora usa o banco separado `finamind_demo`; alternar entre demo e perfil real não apaga nem sobrescreve os dados reais. Os exemplos não exigem contas integradas, credenciais ou conexão externa. O demo fica persistido localmente para abrir novamente.
 - **Reabertura do demo:** a escolha do perfil agora é gravada no banco primário. No bootstrap, o app restaura demo somente quando ele estava selecionado e o seed está válido; sair grava perfil real, mantendo exemplos guardados sem reativá-los.
 - **Acesso ao demo:** no perfil vazio, o Panorama agora mostra “Veja o FinaMind em ação” e o botão de carregar demo antes dos gráficos. O botão antigo ao fim da lista permanece como atalho.
@@ -34,7 +34,7 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 
 ### P1 — qualidade e arquitetura
 
-- [x] Validar alterações: suíte completa após novos casos de migração v1/v2 e Supabase ausente — 215 testes passaram, 0 falhas; análise não encontrou erros e listou 61 informações/depreciações. Cobertura estrutural anterior é 52,54%.
+- [x] Validar alterações: suíte completa após novos casos de migração v1/v2 e Supabase ausente — 217 testes passaram, 0 falhas após integrar a marca no shell; análise não encontrou erros e listou 61 informações/depreciações. Cobertura estrutural anterior é 52,54%.
 - [x] Rodar `flutter test --coverage` e documentar a linha de base real; em 20/12/2026, 200 testes passaram e o LCOV registrou 6.170 de 11.744 linhas executáveis (52,54%). Essa medida é estrutural, não prova cobertura de regras de negócio; ver `docs/testing/regra-obrigatoria-de-testes.md`.
 - [x] Testar migrações de bancos v1/v2; testes percorrem v1→v9 e v2→v9 e preservam um lançamento de 4.321 centavos, descrição e colunas adicionadas.
 - [x] Declarar cartões, compras e parcelas como tabelas Drift na v9; teste v8→v9 confirma preservação de valores e timestamps em milissegundos. A troca das queries SQL por consultas/companions Drift segue pendente.
@@ -42,14 +42,15 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 - [x] Cobrir localmente Supabase sem credenciais, falha de push/pull, retry, mudança/expiração de sessão, isolamento local por usuário, concorrência de `updated_at` e reconciliação de categorias/contas. Casos testados em `test/sync_engine_test.dart`.
 - [ ] Validar sincronização remota real com duas contas, reconexão, exclusões/restauração e sessão expirada em um projeto Supabase de teste.
 - [ ] Criar smoke real de Web/WASM e Android; marcar plataforma/plugin não testado como “não medido”.
-- [x] Criar CI com análise, suíte completa e build web; primeira execução hospedada em 20/12/2026 passou em 3min19s (commit `2aec909`). O workflow usa action open source, permissão somente leitura e cancelamento de execuções redundantes. As versões Android atualizadas ainda aguardam o resultado da segunda execução.
-- [ ] CI do commit `a74695e` foi disparado no push; GitHub ainda mostra execução em andamento e não disponibilizou resultado/logs.
+- [x] Validar CI hospedado com análise, suíte completa e build web; primeira execução `2aec909` passou em 3min19s, e a execução `a3998a7` passou em 2min47s. A segunda execução validou também as versões Android atualizadas. O run `a74695e` foi cancelado por concorrência quando o commit seguinte iniciou.
+- [ ] A atualização de marca/favicon deste diff ainda aguarda push e uma nova execução de CI.
 
 ### P2 — apresentação do produto
 
 - [ ] Tirar capturas reais depois de o demo seguro estar completo: painel com gráficos, transações, contas, dois cartões, benefícios, recibos e telas móveis. Tentativa automatizada de captura via Edge foi barrada pela revisão automática do ambiente; nenhum print foi salvo.
 - [ ] Salvar capturas sem dados pessoais em `docs/screenshots/`; criar GIF de navegação com telas reais e inserir no README com legenda e tamanho adequado. Sem captura real não há GIF confiável a incluir.
-- [ ] Integrar a marca no shell/cabeçalho e nos ícones nativos Android/iOS após validar redução, contraste e transparência.
+- [x] Integrar a marca no shell desktop/mobile e atualizar favicon/manifest PWA com a marca SVG; testes de widget cobrem shell desktop e drawer móvel. Comparação open source em `docs/pesquisa-open-source.md` justifica não adicionar `flutter_svg` para desenhar um único símbolo simples.
+- [ ] Gerar e validar os ícones nativos Android/iOS em tamanhos pequenos; o projeto ainda contém PNGs padrão do Flutter e não há raster da marca aprovado.
 - [ ] Rever cores, tipografia, gráficos, estados vazios e o widget/componente apontado pelo usuário em Edge e Android; definir exatamente qual widget na revisão visual.
 - [x] Atualizar README com funcionalidades implementadas, setup, plataformas verificadas, testes conhecidos, limites e links aos documentos; screenshots reais e GIF continuam pendentes.
 - [x] Criar primeira logo SVG e integrar no README, favicon e manifest web.
@@ -137,8 +138,9 @@ Verificação anterior em 20/12/2026: `flutter test --no-pub --reporter compact`
 
 - [x] Adicionar lista de compras offline; persistência, validação, marcação e migração v3→v9 cobertas por `test/shopping_list_test.dart` e `test/database_test.dart`.
 - [x] Criar migração remota da lista com RLS por usuário; não aplicada a projeto real.
-- [x] Revisar a suíte completa após as mudanças: `flutter test --no-pub --reporter compact` passou com **215 testes e 0 falhas** em 21/12/2026; análise terminou sem erros, com 61 informações/depreciações.
+- [x] Revisar a suíte completa após as mudanças: `flutter test --no-pub --reporter compact` passou com **217 testes e 0 falhas** em 20/12/2026; análise terminou sem erros, com 61 informações/depreciações.
 - [x] Compilar o build web release atualizado com `--output E:\temp\finamind-web-v8-build`; concluído em 441,6 s. O runtime em sessão limpa/recarga ainda precisa de inspeção no navegador.
+- [x] Recompilar web release após integrar o símbolo no shell e trocar favicon/ícone PWA por `finamind.svg`; `E:\temp\finamind-web-brand-check` foi criado em 346,9 s, e o HTML/manifest compilados apontaram para o SVG. Runtime em navegador limpo ainda precisa de validação.
 - [x] Criar meta tipada de compra com alvo, prazo/aportes e progresso; migração aditiva v7→v8 preserva metas existentes como `savings` e testes cobrem persistência e criação pela UI.
 - [ ] Confirmar câmera/galeria e recuperação do picker num Android físico/emulador; ausência de alvo local deve ficar registrada como bloqueio ambiental.
 - [ ] Aplicar as migrações de alocação, fontes e lista a projeto Supabase de teste e executar isolamento entre usuários, reconexão e sessões expiradas.

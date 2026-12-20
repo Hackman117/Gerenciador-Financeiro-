@@ -29,12 +29,12 @@ Não enfraquecer asserções, ignorar testes, reduzir thresholds para ficar verd
 
 ## Linha de base
 
-- Inventário estático atualizado em 21/12/2026: 23 arquivos `*_test.dart`; a execução completa mais recente passou com 215 casos.
+- Inventário estático atualizado em 20/12/2026: 23 arquivos `*_test.dart`; a execução completa mais recente passou com 217 casos.
 
 ### Execução completa posterior
 
-Em 21/12/2026, `flutter test --no-pub --reporter compact` concluiu com **215
-testes e 0 falhas**. A execução levou 2 minutos e 03 segundos. Incluiu testes
+Em 20/12/2026, `flutter test --no-pub --reporter compact` concluiu com **217
+testes e 0 falhas**. A execução levou 2 minutos e 48 segundos. Incluiu os testes
 de migração v1/v2 até v9 e sincronização sem credenciais Supabase. Drift
 emitiu avisos de múltiplas instâncias `AppDatabase` em testes; apesar do aviso,
 a suíte terminou com sucesso. Tratar esses avisos como dívida do harness e

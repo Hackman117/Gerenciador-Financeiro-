@@ -1,6 +1,6 @@
 # Funcionalidades e mapa de dados do FinaMind
 
-Inventário revisado em 21/12/2026 pelo código, testes e compilação web release. `flutter test` e compilação não substituem a validação em navegador limpo, aparelho ou projeto Supabase real.
+Inventário revisado em 20/12/2026 pelo código, testes e compilação web release. `flutter test` e compilação não substituem a validação em navegador limpo, aparelho ou projeto Supabase real.
 
 ## Áreas e comportamento
 

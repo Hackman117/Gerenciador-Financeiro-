@@ -75,8 +75,12 @@ void main() {
   /// Monta as mesmas rotas do app para os botoes navegarem de verdade.
   /// A janela e alta o bastante para o ListView construir os botoes do rodape
   /// do editor ('Adicionar'/'Salvar alterações') sem precisar rolar.
-  Future<void> pumpRouted(WidgetTester tester, Widget home) async {
-    tester.view.physicalSize = const Size(1200, 1600);
+  Future<void> pumpRouted(
+    WidgetTester tester,
+    Widget home, {
+    Size viewportSize = const Size(1200, 1600),
+  }) async {
+    tester.view.physicalSize = viewportSize;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final router = GoRouter(
@@ -148,6 +152,32 @@ void main() {
     expect(find.text('Nova transação'), findsOneWidget);
     expect(find.text('Valor'), findsOneWidget);
     expect(find.text('Adicionar'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testBtn('shell desktop apresenta a marca FinaMind no menu', (tester) async {
+    await seedBasics();
+    await pumpRouted(tester, const AppShell());
+
+    expect(find.bySemanticsLabel('Logotipo FinaMind'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testBtn('drawer móvel apresenta a marca FinaMind', (tester) async {
+    await seedBasics();
+    await pumpRouted(
+      tester,
+      const AppShell(),
+      viewportSize: const Size(480, 800),
+    );
+    expect(find.byKey(const ValueKey('finamind-mark-mobile')), findsOneWidget);
+    expect(find.text('FinaMind'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Abrir navegação'));
+    await flushAsync(tester);
+
+    expect(find.text('FinaMind'), findsWidgets);
+    expect(find.text('Lista de compras'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
