@@ -271,7 +271,7 @@ dart run build_runner build     # regenerar o código do drift
 
 Os testes em `test/` cobrem banco e dinheiro, contas, transações, lista de compras, categorias, botões/widgets,
 cartões e parcelas, autenticação/rotas, recorrências/metas, relatórios, dados de demo e smoke das
-telas. A última execução completa registrada antes do OCR passou com **217 testes e 0 falhas** (`flutter test --no-pub --reporter compact`, 20/12/2026). Após adicionar OCR, os quatro testes do serviço e o teste widget focado passaram; a suíte completa não foi repetida porque parou no primeiro caso de shell até o timeout local. `flutter analyze --no-pub` examinou o projeto sem erros de compilação e listou 61 informações/depreciações. A linha de base estrutural medida anteriormente foi **52,54%** (não mede qualidade das regras). O inventário por
+telas. Após integrar OCR, o [GitHub Actions](https://github.com/Hackman117/Gerenciador-Financeiro-/actions/runs/50654879947) passou a análise, a suíte completa e o build Web. Localmente, os quatro testes do serviço e o teste widget focado passaram; a suíte completa local parou no primeiro caso de shell até o timeout de 120 s. `flutter analyze --no-pub` examinou o projeto sem erros de compilação e listou 61 informações/depreciações. A linha de base estrutural medida anteriormente foi **52,54%** (não mede qualidade das regras). O inventário por
 área está em [`docs/funcionalidades.md`](docs/funcionalidades.md), e a linha de base em
 [`docs/testing/regra-obrigatoria-de-testes.md`](docs/testing/regra-obrigatoria-de-testes.md).
 
