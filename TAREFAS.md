@@ -43,7 +43,7 @@ Lista viva para continuarmos por etapas. `[x]` significa concluído com a evidê
 - [ ] Validar sincronização remota real com duas contas, reconexão, exclusões/restauração e sessão expirada em um projeto Supabase de teste.
 - [ ] Criar smoke real de Web/WASM e Android; marcar plataforma/plugin não testado como “não medido”.
 - [x] Validar CI hospedado com análise, suíte completa e build web; primeira execução `2aec909` passou em 3min19s, e a execução `a3998a7` passou em 2min47s. A segunda execução validou também as versões Android atualizadas. O run `a74695e` foi cancelado por concorrência quando o commit seguinte iniciou.
-- [ ] A atualização de marca/favicon deste diff ainda aguarda push e uma nova execução de CI.
+- [x] Marca/favicon publicados no commit `9827c66`; o CI correspondente passou (run [50646778428](https://github.com/Hackman117/Gerenciador-Financeiro-/actions/runs/50646778428), `verify` concluído com sucesso em 20/12/2026).
 
 ### P2 — apresentação do produto
 
@@ -144,6 +144,6 @@ Verificação anterior em 20/12/2026: `flutter test --no-pub --reporter compact`
 - [x] Criar meta tipada de compra com alvo, prazo/aportes e progresso; migração aditiva v7→v8 preserva metas existentes como `savings` e testes cobrem persistência e criação pela UI.
 - [ ] Confirmar câmera/galeria e recuperação do picker num Android físico/emulador; ausência de alvo local deve ficar registrada como bloqueio ambiental.
 - [ ] Aplicar as migrações de alocação, fontes e lista a projeto Supabase de teste e executar isolamento entre usuários, reconexão e sessões expiradas.
-- [ ] Mover cartões/compras/parcelas para tabelas Drift com tipos e migrações, preservando os valores de data em milissegundos usados pelo código atual.
+- [x] Declarar cartões/compras/parcelas como tabelas Drift tipadas na versão 9, preservando timestamps. [ ] Migrar gradualmente as queries para Drift e ampliar validação de bancos históricos.
 - [ ] Avaliar OCR nativo com evidência de licença/manutenção/segurança e validar em aparelho; o parser atual só trata texto digitado/colado.
 - [ ] Inspecionar Web/WASM em sessão limpa, recarga e persistência e anexar capturas reais ao README quando o navegador estiver disponível.

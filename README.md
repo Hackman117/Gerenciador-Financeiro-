@@ -21,6 +21,23 @@
 > transferências anotadas, contas, relatórios e metas de compra; os fluxos têm testes de dados e
 > widgets. A sessão limpa e capturas reais ainda aguardam validação; este README não apresenta mockups.
 
+## Meta de conclusão
+
+**Meta ativa:** deixar o FinaMind abrindo de forma estável, demonstrável e validado nas plataformas
+prioritárias, com documentação e evidências que correspondam ao comportamento real. O trabalho será
+considerado concluído quando os critérios abaixo tiverem evidência registrada em [`TAREFAS.md`](TAREFAS.md):
+
+- Web abre e persiste dados após recarga em sessão limpa; Android compila e abre em emulador/aparelho.
+- O demo funciona sem conta ou conexão, apresenta dados e gráficos coerentes e mantém isolamento dos dados reais.
+- Fluxos principais têm testes de unidade/widget e as migrações/sincronização têm testes de regressão.
+- Supabase remoto, isolamento entre contas e reconexão são validados em ambiente de teste; sem credenciais, permanecem explicitamente bloqueados.
+- Ícones nativos e capturas/GIF são gerados a partir do app real e revisados; README, arquitetura e tarefas refletem o estado entregue.
+- Análise, testes focados e CI passam; defeitos e limites conhecidos ficam resolvidos ou registrados como bloqueios objetivos.
+
+Essa meta continua aberta enquanto qualquer critério estiver sem evidência. O plano priorizado e os bloqueios
+estão em [`TAREFAS.md`](TAREFAS.md); itens externos (credenciais, termos/licenças do SDK e ferramentas de captura)
+serão registrados como bloqueio, nunca marcados como concluídos por suposição.
+
 ## Prévia do produto
 
 O FinaMind reúne o acompanhamento financeiro em um único lugar:
@@ -204,7 +221,7 @@ repositório — clonar e rodar funciona sem configurar nada.
 
 ## Banco de dados e migrações
 
-Schema em `lib/data/database.dart` (`schemaVersion = 8`):
+Schema em `lib/data/database.dart` (`schemaVersion = 9`):
 
 | Tabela | Conteúdo |
 |---|---|
@@ -220,7 +237,7 @@ Schema em `lib/data/database.dart` (`schemaVersion = 8`):
 | `goals` / `goal_contributions` | metas de poupança/compra e aportes |
 | `goals.goal_type` | `savings` ou `purchase`; metas antigas migram como `savings` |
 | `settings` | chave/valor: `theme_mode`, `app_pin`, `last_sync_at`, `goal_expense`, `goal_income`, `goal_savings` |
-| `credit_cards` / `purchases` / `purchase_parcels` | criadas com `CREATE TABLE IF NOT EXISTS` fora do drift, porque a feature entrou depois da versão 1 do schema |
+| `credit_cards` / `purchases` / `purchase_parcels` | tabelas Drift tipadas desde a versão 9; migração aditiva preserva as tabelas e timestamps existentes |
 
 `MigrationStrategy`: o `onCreate` cria tudo, semeia as 15 categorias padrão e garante a conta
 "Carteira"; o `onUpgrade` adiciona colunas e tabelas conforme a versão de origem
@@ -271,11 +288,11 @@ Os testes de banco usam `AppDatabase.forTesting` com executor em memória — na
 ## Roadmap
 
 - [x] Isolar o modo demo em banco separado; carregar e sair preservam o perfil real (coberto por testes).
-- [ ] Levar `credit_cards`, `purchases` e `purchase_parcels` ao schema Drift tipado e validar compatibilidade com bancos existentes; por enquanto seguem criadas por SQL compatível.
+- [x] Declarar `credit_cards`, `purchases` e `purchase_parcels` como tabelas Drift tipadas na versão 9; a substituição gradual de queries SQL e a validação de bancos históricos seguem pendentes.
 - [x] Atribuir despesas a recebimentos no editor, carregar exemplos no demo e mostrar gastos por recebimento/sem origem em relatório e PDF; ver testes focados em `TAREFAS.md`.
 - [x] Adicionar entidade de fonte nomeada para consolidar recebimentos e gastos atribuídos; foto local de recibo está implementada, enquanto OCR e validação das migrações no Supabase real continuam no roadmap.
 - [ ] Paginação real na tela de transações — hoje o stream tem teto de 500 linhas e a busca filtra em Dart.
-- [ ] Validar inicialização e persistência Drift/WASM no Edge e Chrome.
+- [ ] Validar inicialização e persistência Drift/WASM no Edge e Chrome em sessão limpa e após recarga.
 - [ ] Reabrir a trava de PIN ao voltar para o app (hoje só bloqueia na abertura).
 - [ ] Sugerir categoria a partir da descrição já usada (o DAO expõe `recentDescriptions`).
 
