@@ -67,6 +67,76 @@ void main() {
     expect(parcel.dueDate, 4000);
   });
 
+  for (final version in [1, 2]) {
+    test('migra o banco v$version até v9 e mantém o lançamento', () async {
+      final hasVersionTwoColumns = version >= 2;
+      final oldDatabase = AppDatabase.forTesting(
+        NativeDatabase.memory(
+          setup: (raw) {
+            raw.execute('PRAGMA user_version = $version');
+            raw.execute('''CREATE TABLE accounts (
+              id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL,
+              icon TEXT NOT NULL DEFAULT 'wallet', color INTEGER NOT NULL DEFAULT 0,
+              initial_balance INTEGER NOT NULL DEFAULT 0,
+              include_in_total INTEGER NOT NULL DEFAULT 1,
+              is_default INTEGER NOT NULL DEFAULT 0, archived INTEGER NOT NULL DEFAULT 0,
+              created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER
+            )''');
+            raw.execute('''CREATE TABLE categories (
+              id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL,
+              icon TEXT NOT NULL DEFAULT 'tag', color INTEGER NOT NULL DEFAULT 0,
+              is_default INTEGER NOT NULL DEFAULT 0,
+              ${hasVersionTwoColumns ? "status TEXT NOT NULL DEFAULT 'active'," : ''}
+              created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER
+            )''');
+            raw.execute('''CREATE TABLE transactions (
+              id TEXT PRIMARY KEY, account_id TEXT NOT NULL, to_account_id TEXT,
+              category_id TEXT, type TEXT NOT NULL, amount INTEGER NOT NULL,
+              description TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
+              date INTEGER NOT NULL, recurring_id TEXT,
+              ${hasVersionTwoColumns ? 'subcategory_id TEXT, status TEXT NOT NULL DEFAULT \'posted\',' : ''}
+              created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER
+            )''');
+            raw.execute('''CREATE TABLE goals (
+              id TEXT PRIMARY KEY, name TEXT NOT NULL, target_amount INTEGER NOT NULL,
+              saved_amount INTEGER NOT NULL DEFAULT 0, deadline INTEGER,
+              color INTEGER NOT NULL DEFAULT 0, completed INTEGER NOT NULL DEFAULT 0,
+              created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER
+            )''');
+            raw.execute("INSERT INTO accounts (id, name, type, created_at, updated_at) VALUES ('a', 'Carteira', 'cash', 0, 0)");
+            raw.execute("INSERT INTO transactions (id, account_id, type, amount, date, description, created_at, updated_at) VALUES ('legacy-$version', 'a', 'expense', 4321, 1797724800, 'Compra antiga', 1797724800, 1797724800)");
+          },
+        ),
+      );
+      addTearDown(oldDatabase.close);
+
+      final migrated = await oldDatabase
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      final tx = await (oldDatabase.select(
+        oldDatabase.transactions,
+      )..where((row) => row.id.equals('legacy-$version'))).getSingle();
+      final categories = await oldDatabase
+          .customSelect('PRAGMA table_info(categories)')
+          .get();
+      final transactions = await oldDatabase
+          .customSelect('PRAGMA table_info(transactions)')
+          .get();
+      final categoryColumns = categories
+          .map((row) => row.read<String>('name'))
+          .toSet();
+      final transactionColumns = transactions
+          .map((row) => row.read<String>('name'))
+          .toSet();
+
+      expect(migrated.read<int>('user_version'), 9);
+      expect(tx.amount, 4321);
+      expect(tx.description, 'Compra antiga');
+      expect(categoryColumns, contains('status'));
+      expect(transactionColumns, containsAll(['subcategory_id', 'status']));
+    });
+  }
+
   test('migra o banco v3 até v9 e preserva as transações existentes', () async {
     final oldDatabase = AppDatabase.forTesting(
       NativeDatabase.memory(

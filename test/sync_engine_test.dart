@@ -88,6 +88,19 @@ void main() {
     expect(engine.status.value, SyncStatus.synced);
   });
 
+  test('sem configuração Supabase mantém dados locais e não chama a rede', () async {
+    transport.isConfigured = false;
+    await seedAccount(db, id: 'offline-account', name: 'Conta offline');
+
+    engine.start();
+
+    expect(engine.status.value, SyncStatus.unavailable);
+    await expectLater(engine.run(), throwsA(isA<StateError>()));
+    expect(transport.calls, isEmpty);
+    expect(await db.getSetting('last_sync_at'), isNull);
+    expect((await db.getAccounts()).single.name, 'Conta offline');
+  });
+
   test(
     'falha parcial preserva marcador anterior e permite tentar de novo',
     () async {

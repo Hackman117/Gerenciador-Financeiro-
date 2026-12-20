@@ -34,7 +34,7 @@ Drift + SQLite local ─── Supabase opcional (auth / sync)
 
 ## Avaliação: Flutter ou separar web/API/mobile?
 
-**Recomendação inicial: manter Flutter e corrigir a base; não reescrever agora.** O app tem 36 arquivos Dart em `lib/` e 23 arquivos de teste; a suíte atual passou com 212 testes. É um produto de tamanho pequeno a médio, não um monólito que exija migração de stack. Separar React/web + backend + mobile aumentaria linguagens, deploys, autenticação, contratos de API, custos operacionais e superfícies de falha; isso é especialmente desfavorável para um app local-first.
+**Recomendação inicial: manter Flutter e corrigir a base; não reescrever agora.** O app tem 36 arquivos Dart em `lib/` e 23 arquivos de teste; a suíte atual passou com 215 testes. É um produto de tamanho pequeno a médio, não um monólito que exija migração de stack. Separar React/web + backend + mobile aumentaria linguagens, deploys, autenticação, contratos de API, custos operacionais e superfícies de falha; isso é especialmente desfavorável para um app local-first.
 
 Reavaliar uma separação só se surgir uma necessidade concreta: vários clientes independentes compartilhando regras, colaboração multiusuário em tempo real, APIs públicas, processamento servidor, requisitos de segurança/compliance que não caibam no cliente ou web como produto principal com limitações persistentes de SQLite WASM. Se essa necessidade surgir, primeiro documentar requisitos, protótipo e custo de migração.
 

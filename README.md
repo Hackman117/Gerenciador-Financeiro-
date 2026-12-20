@@ -252,7 +252,7 @@ dart run build_runner build     # regenerar o código do drift
 
 Os 23 arquivos em `test/` cobrem banco e dinheiro, contas, transações, lista de compras, categorias, botões/widgets,
 cartões e parcelas, autenticação/rotas, recorrências/metas, relatórios, dados de demo e smoke das
-telas. A execução completa mais recente passou com **212 testes e 0 falhas** (`flutter test --no-pub --reporter compact`, 21/12/2026). `flutter analyze --no-pub` concluiu sem erros de compilação e listou 61 informações/depreciações. A linha de base estrutural medida anteriormente foi **52,54%** (não mede qualidade das regras). O inventário por
+telas. A execução completa mais recente passou com **215 testes e 0 falhas** (`flutter test --no-pub --reporter compact`, 21/12/2026). `flutter analyze --no-pub --no-fatal-infos` concluiu sem erros de compilação e listou 61 informações/depreciações. A linha de base estrutural medida anteriormente foi **52,54%** (não mede qualidade das regras). O inventário por
 área está em [`docs/funcionalidades.md`](docs/funcionalidades.md), e a linha de base em
 [`docs/testing/regra-obrigatoria-de-testes.md`](docs/testing/regra-obrigatoria-de-testes.md).
 
