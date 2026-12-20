@@ -280,3 +280,7 @@ Os testes de banco usam `AppDatabase.forTesting` com executor em memória — na
 ---
 
 Feito com Flutter. Os dados são locais por padrão; a sincronização só ocorre quando configurada e iniciada pelo usuário. Exportações podem ser compartilhadas pela ação de exportar.
+
+## Pesquisa open source
+
+As decisões de reuso e dependências estão registradas em [docs/pesquisa-open-source.md](docs/pesquisa-open-source.md), incluindo compatibilidade, licença, manutenção e segurança.

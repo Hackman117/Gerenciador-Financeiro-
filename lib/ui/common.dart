@@ -118,13 +118,16 @@ class LoadDemoButton extends ConsumerWidget {
         final ok = await confirmDialog(
           context,
           title: 'Carregar dados de exemplo?',
-          message: 'Os dados deste dispositivo serão substituídos por movimentações fictícias. '
-              'Você pode apagar tudo depois em Ajustes.',
+          message: 'O FinaMind abrirá um perfil separado com movimentações fictícias. '
+              'Seus dados financeiros reais serão preservados.',
           confirmLabel: 'Carregar exemplo',
           destructive: false,
         );
         if (!ok) return;
-        await DemoData.load(ref.read(databaseProvider));
+        final demoDb = ref.read(demoDatabaseProvider);
+        await demoDb.ensureDefaultAccount();
+        await DemoData.load(demoDb);
+        ref.read(activeDatabaseProvider.notifier).state = demoDb;
         if (context.mounted) showAppSnack(context, 'Modo demonstração carregado — explore as abas!');
       },
       icon: const Icon(Icons.auto_awesome_outlined, size: 18),

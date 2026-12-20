@@ -80,3 +80,7 @@ Critério observável → teste de regressão (Red) → menor correção (Green)
 ## Referências de engenharia adaptadas
 
 Foram comparados `AGENTS.md`, `docs/PROJECT_RULES.md`, `docs/testing/regra-obrigatoria-de-testes.md` e `README.md` do SOAA (Tauri/Rust/React), além de `AGENTS.md`, `docs/git-commits-akita.md`, a regra de testes e `README.md` do app de treino (Kotlin/Compose). Foram trazidos para o Flutter: tarefa delimitada, preservar dados, TDD quando o comportamento muda, testes por camada, erros visíveis, documentação viva e revisão do staged diff antes de publicar. A regra de 100% de cobertura do SOAA e os gates Gradle/Kotlin do treino não são transferidos: este app ainda precisa medir sua linha de base por cobertura.
+
+## Reuso open source
+
+Antes de ampliar uma função ou trazer dependência, consulte docs/pesquisa-open-source.md: registre referências e revisão/versão, licença, manutenção, segurança, testes e compatibilidade com a stack. Prefira adaptar um padrão pequeno em vez de importar um app inteiro. Não copie código sem revisar origem e obrigações de licença. A pesquisa documentada de sincronização mantém o SDK oficial Supabase como referência e não recomenda dependência adicional neste momento.

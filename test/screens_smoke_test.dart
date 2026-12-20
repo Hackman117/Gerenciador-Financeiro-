@@ -11,6 +11,7 @@ import 'package:finamind/features/editors/transaction_editor.dart';
 import 'package:finamind/features/goals/goals_screen.dart';
 import 'package:finamind/features/recurring/recurring_screen.dart';
 import 'package:finamind/features/reports/reports_screen.dart';
+import 'package:finamind/features/settings/settings_screen.dart';
 import 'package:finamind/features/transactions/transactions_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,16 +28,24 @@ void main() {
   initializeDateFormatting();
 
   late AppDatabase db;
+  late AppDatabase demoDb;
   late ProviderContainer container;
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     db = await binding.runAsync(() async => AppDatabase.forTesting(NativeDatabase.memory())) ??
         AppDatabase.forTesting(NativeDatabase.memory());
-    container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
+    demoDb = AppDatabase.forTesting(NativeDatabase.memory());
+    container = ProviderContainer(
+      overrides: [
+        primaryDatabaseProvider.overrideWithValue(db),
+        demoDatabaseProvider.overrideWithValue(demoDb),
+      ],
+    );
     addTearDown(() async {
       container.dispose();
       await binding.runAsync(db.close);
+      await binding.runAsync(demoDb.close);
     });
   });
 
@@ -268,7 +277,8 @@ void main() {
     var attempts = 0;
     container = ProviderContainer(
       overrides: [
-        databaseProvider.overrideWithValue(db),
+        primaryDatabaseProvider.overrideWithValue(db),
+        demoDatabaseProvider.overrideWithValue(demoDb),
         dashboardProvider.overrideWith((ref) async {
           attempts++;
           if (attempts == 1) throw StateError('erro de teste');
@@ -327,7 +337,8 @@ void main() {
   });
 
   testWidgets('modo demonstração preenche as telas com dados fictícios', (tester) async {
-    await binding.runAsync(() => DemoData.load(db));
+    await binding.runAsync(() => DemoData.load(demoDb));
+    container.read(activeDatabaseProvider.notifier).state = demoDb;
     await pumpScreen(tester, const DashboardScreen());
 
     expect(find.text('Modo demonstração: dados fictícios para explorar cada tela.'), findsOneWidget);
@@ -363,6 +374,11 @@ void main() {
     await pumpScreen(tester, const CategoriesScreen());
     await scrollUntilVisible(tester, find.text('Pets'));
     expect(find.text('Pets'), findsWidgets);
+    expect(tester.takeException(), isNull);
+
+    await pumpScreen(tester, const SettingsScreen());
+    expect(find.text('Indisponível na demonstração'), findsOneWidget);
+    expect(find.text('Sincronizar agora'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

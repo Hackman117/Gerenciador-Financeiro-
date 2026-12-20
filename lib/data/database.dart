@@ -14,7 +14,8 @@ const String kIncome = 'income';
 const String kExpense = 'expense';
 const String kTransfer = 'transfer';
 
-const String kAccountTypes = 'checking, savings, cash, credit, investment, wallet, digital';
+const String kAccountTypes =
+    'checking, savings, cash, credit, investment, wallet, digital';
 
 const _uuid = Uuid();
 
@@ -28,7 +29,8 @@ class Accounts extends Table {
   TextColumn get icon => text().withDefault(const Constant('wallet'))();
   IntColumn get color => integer().withDefault(const Constant(0xFF0E9F6E))();
   IntColumn get initialBalance => integer().withDefault(const Constant(0))();
-  BoolColumn get includeInTotal => boolean().withDefault(const Constant(true))();
+  BoolColumn get includeInTotal =>
+      boolean().withDefault(const Constant(true))();
   BoolColumn get isDefault => boolean().withDefault(const Constant(false))();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
@@ -87,8 +89,8 @@ class Users extends Table {
 
   @override
   List<Set<Column>> get uniqueKeys => [
-        {email},
-      ];
+    {email},
+  ];
 }
 
 @DataClassName('Tx')
@@ -103,7 +105,8 @@ class Transactions extends Table {
   TextColumn get notes => text().withDefault(const Constant(''))();
   DateTimeColumn get date => dateTime()();
   TextColumn get recurringId => text().nullable()();
-  TextColumn get subcategoryId => text().nullable().references(Subcategories, #id)();
+  TextColumn get subcategoryId =>
+      text().nullable().references(Subcategories, #id)();
   TextColumn get status => text().withDefault(const Constant('posted'))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
@@ -191,55 +194,57 @@ class Settings extends Table {
   Set<Column> get primaryKey => {key};
 }
 
-@DriftDatabase(tables: [
-  Accounts,
-  Users,
-  Categories,
-  Subcategories,
-  Transactions,
-  RecurringRules,
-  Budgets,
-  Goals,
-  GoalContributions,
-  Settings,
-])
+@DriftDatabase(
+  tables: [
+    Accounts,
+    Users,
+    Categories,
+    Subcategories,
+    Transactions,
+    RecurringRules,
+    Budgets,
+    Goals,
+    GoalContributions,
+    Settings,
+  ],
+)
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(_openConnection());
+  AppDatabase({String name = 'finamind'}) : super(_openConnection(name));
 
   AppDatabase.forTesting(super.executor);
 
-  static QueryExecutor _openConnection() => driftDatabase(
-        name: 'finamind',
-        native: const DriftNativeOptions(),
-        web: kIsWeb
-            ? DriftWebOptions(
-                sqlite3Wasm: Uri.parse('sqlite3.wasm'),
-                driftWorker: Uri.parse('drift_worker.js'),
-              )
-            : null,
-      );
+  static QueryExecutor _openConnection(String name) => driftDatabase(
+    name: name,
+    native: const DriftNativeOptions(),
+    web: kIsWeb
+        ? DriftWebOptions(
+            sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+            driftWorker: Uri.parse('drift_worker.js'),
+          )
+        : null,
+  );
 
   @override
   int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) async {
-          await m.createAll();
-          await _ensureCreditTables();
-          await _seedCategories();
-        },
-        onUpgrade: (m, from, to) async {
-          if (from < 2) {
-            await m.createTable(users);
-            await m.createTable(subcategories);
-            await m.addColumn(categories, categories.status);
-            await m.addColumn(transactions, transactions.subcategoryId);
-            await m.addColumn(transactions, transactions.status);
-          }
-          await _ensureCreditTables();
-        },
-      );
+    onCreate: (m) async {
+      await m.createAll();
+      await _ensureCreditTables();
+      await _seedCategories();
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.createTable(users);
+        await m.createTable(subcategories);
+        await m.addColumn(categories, categories.status);
+        await m.addColumn(transactions, transactions.subcategoryId);
+        await m.addColumn(transactions, transactions.status);
+      }
+      await _ensureCreditTables();
+    },
+  );
 
   // ---------------------------------------------------------------- seed
 
@@ -294,7 +299,9 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> ensureDefaultAccount() async {
-    final rows = await (select(accounts)..where((t) => t.deletedAt.isNull())).get();
+    final rows = await (select(
+      accounts,
+    )..where((t) => t.deletedAt.isNull())).get();
     if (rows.isNotEmpty) return;
     final now = DateTime.now();
     await into(accounts).insert(
@@ -321,7 +328,11 @@ class AppDatabase extends _$AppDatabase {
     return const Constant(true);
   }
 
-  Future<void> softDeleteFromRemote(String table, String id, DateTime deletedAt) async {
+  Future<void> softDeleteFromRemote(
+    String table,
+    String id,
+    DateTime deletedAt,
+  ) async {
     await customUpdate(
       'UPDATE $table SET deleted_at = ?, updated_at = ? WHERE id = ?',
       variables: [
@@ -333,11 +344,102 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  Future<void> upsertAccountFromRemote(AccountsCompanion data) =>
-      into(accounts).insertOnConflictUpdate(data);
+  Future<void> upsertAccountFromRemote(AccountsCompanion data) async {
+    await transaction(() async {
+      final remoteId = data.id.value;
+      if (data.isDefault.value && remoteId.isNotEmpty) {
+        final localDefaults =
+            await (select(accounts)..where(
+                  (t) => t.isDefault.equals(true) & t.id.isNotValue(remoteId),
+                ))
+                .get();
+        for (final local in localDefaults) {
+          // A newly installed device creates an empty starter wallet before
+          // the first pull. Replace only that generated empty wallet; never
+          // merge or delete an account that already contains user activity.
+          if (local.name != 'Carteira' ||
+              local.type != 'cash' ||
+              local.initialBalance != 0) {
+            continue;
+          }
+          final txCount =
+              await (selectOnly(transactions)
+                    ..addColumns([transactions.id.count()])
+                    ..where(
+                      transactions.accountId.equals(local.id) |
+                          transactions.toAccountId.equals(local.id),
+                    ))
+                  .map((row) => row.read(transactions.id.count()) ?? 0)
+                  .getSingle();
+          final recurringCount =
+              await (selectOnly(recurringRules)
+                    ..addColumns([recurringRules.id.count()])
+                    ..where(recurringRules.accountId.equals(local.id)))
+                  .map((row) => row.read(recurringRules.id.count()) ?? 0)
+                  .getSingle();
+          if (txCount == 0 && recurringCount == 0) {
+            await (delete(accounts)..where((t) => t.id.equals(local.id))).go();
+          }
+        }
+      }
+      await into(accounts).insertOnConflictUpdate(data);
+    });
+  }
 
-  Future<void> upsertCategoryFromRemote(CategoriesCompanion data) =>
-      into(categories).insertOnConflictUpdate(data);
+  Future<void> upsertCategoryFromRemote(CategoriesCompanion data) async {
+    await transaction(() async {
+      final remoteId = data.id.value;
+      if (data.isDefault.value && remoteId.isNotEmpty) {
+        final local =
+            await (select(categories)..where(
+                  (t) =>
+                      t.isDefault.equals(true) &
+                      t.type.equals(data.type.value) &
+                      t.name.equals(data.name.value),
+                ))
+                .getSingleOrNull();
+        if (local != null && local.id != remoteId) {
+          await customUpdate(
+            'UPDATE transactions SET category_id = ? WHERE category_id = ?',
+            variables: [
+              Variable.withString(remoteId),
+              Variable.withString(local.id),
+            ],
+            updates: {transactions},
+          );
+          await customUpdate(
+            'UPDATE recurring_rules SET category_id = ? WHERE category_id = ?',
+            variables: [
+              Variable.withString(remoteId),
+              Variable.withString(local.id),
+            ],
+            updates: {recurringRules},
+          );
+          await customUpdate(
+            'UPDATE budgets SET category_id = ? WHERE category_id = ?',
+            variables: [
+              Variable.withString(remoteId),
+              Variable.withString(local.id),
+            ],
+            updates: {budgets},
+          );
+          await customUpdate(
+            'UPDATE subcategories SET category_id = ? WHERE category_id = ?',
+            variables: [
+              Variable.withString(remoteId),
+              Variable.withString(local.id),
+            ],
+            updates: {subcategories},
+          );
+          await (delete(categories)..where((t) => t.id.equals(local.id))).go();
+        }
+      }
+      await into(categories).insertOnConflictUpdate(data);
+    });
+  }
+
+  Future<void> upsertSubcategoryFromRemote(SubcategoriesCompanion data) =>
+      into(subcategories).insertOnConflictUpdate(data);
 
   Future<void> upsertTransactionFromRemote(TransactionsCompanion data) =>
       into(transactions).insertOnConflictUpdate(data);
@@ -354,7 +456,32 @@ class AppDatabase extends _$AppDatabase {
   Future<void> upsertContributionFromRemote(GoalContributionsCompanion data) =>
       into(goalContributions).insertOnConflictUpdate(data);
 
-  Future<Map<String, Map<String, dynamic>>> rowsForSync(String table, {DateTime? since}) async {
+  Future<bool> hasNewerSyncRow({
+    required String table,
+    required String id,
+    required DateTime than,
+  }) async {
+    final local = await syncUpdatedAt(table, id);
+    return local != null && local.isAfter(than);
+  }
+
+  Future<Map<String, Map<String, dynamic>>> rowsForSync(
+    String table, {
+    DateTime? since,
+  }) async {
+    const syncableTables = {
+      'accounts',
+      'categories',
+      'subcategories',
+      'transactions',
+      'recurring_rules',
+      'budgets',
+      'goals',
+      'goal_contributions',
+    };
+    if (!syncableTables.contains(table)) {
+      throw ArgumentError.value(table, 'table', 'Table is not syncable');
+    }
     final buffer = StringBuffer('SELECT * FROM $table');
     final vars = <Variable>[];
     if (since != null) {
@@ -374,6 +501,64 @@ class AppDatabase extends _$AppDatabase {
     };
   }
 
+  Future<DateTime?> syncUpdatedAt(String table, String id) async {
+    const syncableTables = {
+      'accounts',
+      'categories',
+      'subcategories',
+      'transactions',
+      'recurring_rules',
+      'budgets',
+      'goals',
+      'goal_contributions',
+    };
+    if (!syncableTables.contains(table)) {
+      throw ArgumentError.value(table, 'table', 'Table is not syncable');
+    }
+    final row = await customSelect(
+      'SELECT updated_at FROM $table WHERE id = ?',
+      variables: [Variable.withString(id)],
+    ).getSingleOrNull();
+    if (row == null) return null;
+    final value = row.data['updated_at'];
+    // Drift stores SQLite DateTime values as seconds since the Unix epoch.
+    if (value is int) {
+      return DateTime.fromMillisecondsSinceEpoch(value * 1000);
+    }
+    return DateTime.tryParse(value.toString());
+  }
+
+  Future<bool> shouldApplyRemoteSyncRow(
+    String table,
+    String id,
+    DateTime remoteUpdatedAt,
+  ) async {
+    final localUpdatedAt = await syncUpdatedAt(table, id);
+    return localUpdatedAt == null || !remoteUpdatedAt.isBefore(localUpdatedAt);
+  }
+
+  Stream<int> watchSyncChanges(String table) {
+    const syncableTables = {
+      'accounts',
+      'categories',
+      'subcategories',
+      'transactions',
+      'recurring_rules',
+      'budgets',
+      'goals',
+      'goal_contributions',
+    };
+    if (!syncableTables.contains(table)) {
+      throw ArgumentError.value(table, 'table', 'Table is not syncable');
+    }
+    return customSelect(
+      'SELECT 1 AS changed',
+      readsFrom: {
+        allTables.firstWhere((item) => item.actualTableName == table),
+      },
+    ).watch().map((rows) => rows.length);
+  }
+
   // ------------------------------------------------------------ accounts
 
   Stream<List<Account>> watchAccounts({bool includeArchived = false}) {
@@ -383,11 +568,14 @@ class AppDatabase extends _$AppDatabase {
     return q.watch();
   }
 
-  Future<List<Account>> getAccounts() =>
-      (select(accounts)..where((t) => t.deletedAt.isNull() & t.archived.equals(false))).get();
+  Future<List<Account>> getAccounts() => (select(
+    accounts,
+  )..where((t) => t.deletedAt.isNull() & t.archived.equals(false))).get();
 
   Future<int> accountBalance(String accountId, {DateTime? until}) async {
-    final account = await (select(accounts)..where((t) => t.id.equals(accountId))).getSingleOrNull();
+    final account = await (select(
+      accounts,
+    )..where((t) => t.id.equals(accountId))).getSingleOrNull();
     if (account == null) return 0;
     var balance = account.initialBalance;
 
@@ -455,16 +643,25 @@ class AppDatabase extends _$AppDatabase {
   /// Define a conta padrão usada em novas transações e recorrentes.
   Future<void> setDefaultAccount(String id) async {
     await transaction(() async {
-      await (update(accounts)..where((t) => t.isDefault.equals(true)))
-          .write(AccountsCompanion(isDefault: const Value(false), updatedAt: Value(_now)));
-      await (update(accounts)..where((t) => t.id.equals(id)))
-          .write(AccountsCompanion(isDefault: const Value(true), updatedAt: Value(_now)));
+      await (update(accounts)..where((t) => t.isDefault.equals(true))).write(
+        AccountsCompanion(
+          isDefault: const Value(false),
+          updatedAt: Value(_now),
+        ),
+      );
+      await (update(accounts)..where((t) => t.id.equals(id))).write(
+        AccountsCompanion(isDefault: const Value(true), updatedAt: Value(_now)),
+      );
     });
   }
 
   Future<Account?> defaultAccount() async {
-    return (select(accounts)
-          ..where((t) => t.isDefault.equals(true) & t.deletedAt.isNull() & t.archived.equals(false)))
+    return (select(accounts)..where(
+          (t) =>
+              t.isDefault.equals(true) &
+              t.deletedAt.isNull() &
+              t.archived.equals(false),
+        ))
         .getSingleOrNull();
   }
 
@@ -475,15 +672,24 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  Future<void> upsertAccount(AccountsCompanion data, {required String id}) async {
-    await into(accounts).insertOnConflictUpdate(data.copyWith(id: Value(id), updatedAt: Value(_now)));
+  Future<void> upsertAccount(
+    AccountsCompanion data, {
+    required String id,
+  }) async {
+    await into(accounts).insertOnConflictUpdate(
+      data.copyWith(id: Value(id), updatedAt: Value(_now)),
+    );
   }
 
   Future<void> softDelete(String table, String id) => customUpdate(
-        'UPDATE $table SET deleted_at = ?, updated_at = ? WHERE id = ?',
-        variables: [Variable.withDateTime(_now), Variable.withDateTime(_now), Variable.withString(id)],
-        updates: {allTables.firstWhere((t) => t.actualTableName == table)},
-      );
+    'UPDATE $table SET deleted_at = ?, updated_at = ? WHERE id = ?',
+    variables: [
+      Variable.withDateTime(_now),
+      Variable.withDateTime(_now),
+      Variable.withString(id),
+    ],
+    updates: {allTables.firstWhere((t) => t.actualTableName == table)},
+  );
 
   // -------------------------------------------------------- transactions
 
@@ -515,9 +721,13 @@ class AppDatabase extends _$AppDatabase {
     return query.watch();
   }
 
-  Future<void> upsertTransaction(TransactionsCompanion data, {required String id}) async {
-    await into(transactions)
-        .insertOnConflictUpdate(data.copyWith(id: Value(id), updatedAt: Value(_now)));
+  Future<void> upsertTransaction(
+    TransactionsCompanion data, {
+    required String id,
+  }) async {
+    await into(transactions).insertOnConflictUpdate(
+      data.copyWith(id: Value(id), updatedAt: Value(_now)),
+    );
   }
 
   // ---------------------------------------------------------------- trash
@@ -533,17 +743,17 @@ class AppDatabase extends _$AppDatabase {
 
   /// Reverte o soft delete (deleted_at = NULL) — restaurável na lixeira.
   Future<void> restoreRow(String table, String id) => customUpdate(
-        'UPDATE $table SET deleted_at = NULL, updated_at = ? WHERE id = ?',
-        variables: [Variable.withDateTime(_now), Variable.withString(id)],
-        updates: {allTables.firstWhere((t) => t.actualTableName == table)},
-      );
+    'UPDATE $table SET deleted_at = NULL, updated_at = ? WHERE id = ?',
+    variables: [Variable.withDateTime(_now), Variable.withString(id)],
+    updates: {allTables.firstWhere((t) => t.actualTableName == table)},
+  );
 
   /// Exclui definitivamente uma linha (não pode ser desfeito).
   Future<void> purgeRow(String table, String id) => customUpdate(
-        'DELETE FROM $table WHERE id = ?',
-        variables: [Variable.withString(id)],
-        updates: {allTables.firstWhere((t) => t.actualTableName == table)},
-      );
+    'DELETE FROM $table WHERE id = ?',
+    variables: [Variable.withString(id)],
+    updates: {allTables.firstWhere((t) => t.actualTableName == table)},
+  );
 
   /// Descrições já usadas (para sugestão e agrupamento por loja).
   Future<List<String>> recentDescriptions(String type, {int limit = 8}) async {
@@ -561,29 +771,50 @@ class AppDatabase extends _$AppDatabase {
     return rows.map((r) => r.read<String>('description')).toList();
   }
 
-  Future<int> sumByType(String type, {required DateTime from, required DateTime to}) async {
+  Future<int> sumByType(
+    String type, {
+    required DateTime from,
+    required DateTime to,
+  }) async {
     final result = await customSelect(
       'SELECT COALESCE(SUM(amount), 0) AS total FROM transactions '
       'WHERE deleted_at IS NULL AND type = ? AND date >= ? AND date <= ?',
-      variables: [Variable.withString(type), Variable.withDateTime(from), Variable.withDateTime(to)],
+      variables: [
+        Variable.withString(type),
+        Variable.withDateTime(from),
+        Variable.withDateTime(to),
+      ],
       readsFrom: {transactions},
     ).getSingle();
     return result.read<int>('total');
   }
 
-  Future<Map<String, int>> spentByCategory({required DateTime from, required DateTime to}) async {
+  Future<Map<String, int>> spentByCategory({
+    required DateTime from,
+    required DateTime to,
+  }) async {
     final result = await customSelect(
       'SELECT COALESCE(category_id, \'sem-categoria\') AS cid, COALESCE(SUM(amount), 0) AS total '
       'FROM transactions WHERE deleted_at IS NULL AND type = ? AND date >= ? AND date <= ? '
       'GROUP BY cid ORDER BY total DESC',
-      variables: [Variable.withString(kExpense), Variable.withDateTime(from), Variable.withDateTime(to)],
+      variables: [
+        Variable.withString(kExpense),
+        Variable.withDateTime(from),
+        Variable.withDateTime(to),
+      ],
       readsFrom: {transactions},
     ).get();
-    return {for (final row in result) row.read<String>('cid'): row.read<int>('total')};
+    return {
+      for (final row in result) row.read<String>('cid'): row.read<int>('total'),
+    };
   }
 
   /// Maior lançamento do tipo no período (0 quando não há).
-  Future<int> maxAmountByType(String type, {DateTime? from, DateTime? to}) async {
+  Future<int> maxAmountByType(
+    String type, {
+    DateTime? from,
+    DateTime? to,
+  }) async {
     final clauses = <String>['deleted_at IS NULL', 'type = ?'];
     final vars = <Variable<Object>>[Variable.withString(type)];
     if (from != null) {
@@ -602,27 +833,41 @@ class AppDatabase extends _$AppDatabase {
     return row.read<int>('biggest');
   }
 
-  Future<List<({String month, int income, int expense})>> monthlySummary(int months) async {
+  Future<List<({String month, int income, int expense})>> monthlySummary(
+    int months,
+  ) async {
     final now = DateTime.now();
     final start = DateTime(now.year, now.month - (months - 1), 1);
-    final rows = await (select(transactions)
-          ..where((t) => t.deletedAt.isNull() & t.date.isBiggerOrEqualValue(start)))
-        .get();
+    final rows =
+        await (select(transactions)..where(
+              (t) => t.deletedAt.isNull() & t.date.isBiggerOrEqualValue(start),
+            ))
+            .get();
     final grouped = <String, ({int income, int expense})>{};
     for (final row in rows) {
       final key = Formats.monthKey(row.date);
       final entry = grouped.putIfAbsent(key, () => (income: 0, expense: 0));
       if (row.type == kIncome) {
-        grouped[key] = (income: entry.income + row.amount, expense: entry.expense);
+        grouped[key] = (
+          income: entry.income + row.amount,
+          expense: entry.expense,
+        );
       } else if (row.type == kExpense) {
-        grouped[key] = (income: entry.income, expense: entry.expense + row.amount);
+        grouped[key] = (
+          income: entry.income,
+          expense: entry.expense + row.amount,
+        );
       }
     }
     final sorted = grouped.entries.toList()
       ..sort((a, b) => a.key.compareTo(b.key));
     return [
       for (final entry in sorted)
-        (month: entry.key, income: entry.value.income, expense: entry.value.expense),
+        (
+          month: entry.key,
+          income: entry.value.income,
+          expense: entry.value.expense,
+        ),
     ];
   }
 
@@ -634,23 +879,29 @@ class AppDatabase extends _$AppDatabase {
     DateTime? from,
     DateTime? to,
   }) async {
-    final rows = await (select(transactions)
-          ..where((t) => t.deletedAt.isNull() & t.type.equals(type) & _inDateRange(t, from, to)))
-        .get();
+    final rows =
+        await (select(transactions)..where(
+              (t) =>
+                  t.deletedAt.isNull() &
+                  t.type.equals(type) &
+                  _inDateRange(t, from, to),
+            ))
+            .get();
     final byCategory = <String, int>{};
     for (final row in rows) {
       final key = row.categoryId ?? 'sem-categoria';
       byCategory[key] = (byCategory[key] ?? 0) + row.amount;
     }
-    final sorted = byCategory.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    return [
-      for (final e in sorted) (categoryId: e.key, amount: e.value),
-    ];
+    final sorted = byCategory.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return [for (final e in sorted) (categoryId: e.key, amount: e.value)];
   }
 
   /// Série temporal de receitas/gastos para os gráficos de tendência.
   /// [kind]: 'semana' | 'mes' | 'ano' | 'anos'
-  Future<List<({String label, int income, int expense})>> timeSeries(String kind) async {
+  Future<List<({String label, int income, int expense})>> timeSeries(
+    String kind,
+  ) async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final start = switch (kind) {
@@ -660,16 +911,18 @@ class AppDatabase extends _$AppDatabase {
       _ => DateTime(now.year - 4, 1, 1),
     };
 
-    final rows = await (select(transactions)
-          ..where((t) => t.deletedAt.isNull() & t.date.isBiggerOrEqualValue(start)))
-        .get();
+    final rows =
+        await (select(transactions)..where(
+              (t) => t.deletedAt.isNull() & t.date.isBiggerOrEqualValue(start),
+            ))
+            .get();
 
     String labelOf(DateTime d) => switch (kind) {
-          'semana' => Formats.shortDate(d),
-          'mes' => '${d.day}',
-          'ano' => Formats.monthKey(d),
-          _ => '${d.year}',
-        };
+      'semana' => Formats.shortDate(d),
+      'mes' => '${d.day}',
+      'ano' => Formats.monthKey(d),
+      _ => '${d.year}',
+    };
 
     final keyOf = _dateKeyFor(kind);
     final buckets = <String, ({int income, int expense})>{};
@@ -677,9 +930,15 @@ class AppDatabase extends _$AppDatabase {
       final key = keyOf?.call(row.date) ?? labelOf(row.date);
       final entry = buckets.putIfAbsent(key, () => (income: 0, expense: 0));
       if (row.type == kIncome) {
-        buckets[key] = (income: entry.income + row.amount, expense: entry.expense);
+        buckets[key] = (
+          income: entry.income + row.amount,
+          expense: entry.expense,
+        );
       } else if (row.type == kExpense) {
-        buckets[key] = (income: entry.income, expense: entry.expense + row.amount);
+        buckets[key] = (
+          income: entry.income,
+          expense: entry.expense + row.amount,
+        );
       }
     }
 
@@ -696,13 +955,18 @@ class AppDatabase extends _$AppDatabase {
   }
 
   String Function(DateTime)? _dateKeyFor(String kind) => switch (kind) {
-        'semana' => (d) => Formats.shortDate(d),
-        'mes' => (d) => '${d.day}',
-        'ano' => (d) => Formats.monthKey(d),
-        _ => (d) => '${d.year}',
-      };
+    'semana' => (d) => Formats.shortDate(d),
+    'mes' => (d) => '${d.day}',
+    'ano' => (d) => Formats.monthKey(d),
+    _ => (d) => '${d.year}',
+  };
 
-  List<String> _bucketKeys(String kind, DateTime start, DateTime today, String Function(DateTime) labelOf) {
+  List<String> _bucketKeys(
+    String kind,
+    DateTime start,
+    DateTime today,
+    String Function(DateTime) labelOf,
+  ) {
     final keys = <String>[];
     switch (kind) {
       case 'semana':
@@ -743,9 +1007,13 @@ class AppDatabase extends _$AppDatabase {
   Future<List<Category>> getCategories() =>
       (select(categories)..where((t) => t.deletedAt.isNull())).get();
 
-  Future<void> upsertCategory(CategoriesCompanion data, {required String id}) async {
-    await into(categories)
-        .insertOnConflictUpdate(data.copyWith(id: Value(id), updatedAt: Value(_now)));
+  Future<void> upsertCategory(
+    CategoriesCompanion data, {
+    required String id,
+  }) async {
+    await into(categories).insertOnConflictUpdate(
+      data.copyWith(id: Value(id), updatedAt: Value(_now)),
+    );
   }
 
   Future<void> setCategoryActive(String id, {required bool active}) async {
@@ -774,9 +1042,13 @@ class AppDatabase extends _$AppDatabase {
     return query.get();
   }
 
-  Future<void> upsertSubcategory(SubcategoriesCompanion data, {required String id}) async {
-    await into(subcategories)
-        .insertOnConflictUpdate(data.copyWith(id: Value(id), updatedAt: Value(_now)));
+  Future<void> upsertSubcategory(
+    SubcategoriesCompanion data, {
+    required String id,
+  }) async {
+    await into(subcategories).insertOnConflictUpdate(
+      data.copyWith(id: Value(id), updatedAt: Value(_now)),
+    );
   }
 
   Future<void> setSubcategoryActive(String id, {required bool active}) async {
@@ -791,7 +1063,9 @@ class AppDatabase extends _$AppDatabase {
   // ----------------------------------------------------------------- users
 
   Future<void> upsertUser(UsersCompanion data, {required String id}) async {
-    await into(users).insertOnConflictUpdate(data.copyWith(id: Value(id), updatedAt: Value(_now)));
+    await into(users).insertOnConflictUpdate(
+      data.copyWith(id: Value(id), updatedAt: Value(_now)),
+    );
   }
 
   Future<User?> userById(String id) async =>
@@ -810,9 +1084,13 @@ class AppDatabase extends _$AppDatabase {
     return query.watch();
   }
 
-  Future<void> upsertRecurring(RecurringRulesCompanion data, {required String id}) async {
-    await into(recurringRules)
-        .insertOnConflictUpdate(data.copyWith(id: Value(id), updatedAt: Value(_now)));
+  Future<void> upsertRecurring(
+    RecurringRulesCompanion data, {
+    required String id,
+  }) async {
+    await into(recurringRules).insertOnConflictUpdate(
+      data.copyWith(id: Value(id), updatedAt: Value(_now)),
+    );
   }
 
   DateTime nextDueDate({
@@ -840,17 +1118,23 @@ class AppDatabase extends _$AppDatabase {
   Future<List<RecurringRule>> dueRecurring({DateTime? on}) async {
     final date = on ?? _now;
     return (select(recurringRules)
-          ..where((t) =>
-              t.deletedAt.isNull() &
-              t.paused.equals(false) &
-              t.autoCreate.equals(true) &
-              t.nextDueDate.isSmallerOrEqualValue(DateTime(date.year, date.month, date.day, 23, 59)))
+          ..where(
+            (t) =>
+                t.deletedAt.isNull() &
+                t.paused.equals(false) &
+                t.autoCreate.equals(true) &
+                t.nextDueDate.isSmallerOrEqualValue(
+                  DateTime(date.year, date.month, date.day, 23, 59),
+                ),
+          )
           ..orderBy([(t) => OrderingTerm.asc(t.nextDueDate)]))
         .get();
   }
 
   Future<void> advanceRecurring(String id) async {
-    final rule = await (select(recurringRules)..where((t) => t.id.equals(id))).getSingleOrNull();
+    final rule = await (select(
+      recurringRules,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
     if (rule == null) return;
     final next = nextDueDate(
       frequency: rule.frequency,
@@ -858,11 +1142,13 @@ class AppDatabase extends _$AppDatabase {
       from: rule.nextDueDate,
     );
     final expired = rule.endDate != null && next.isAfter(rule.endDate!);
-    await (update(recurringRules)..where((t) => t.id.equals(id))).write(RecurringRulesCompanion(
-      nextDueDate: Value(next),
-      paused: expired ? const Value(true) : const Value.absent(),
-      updatedAt: Value(_now),
-    ));
+    await (update(recurringRules)..where((t) => t.id.equals(id))).write(
+      RecurringRulesCompanion(
+        nextDueDate: Value(next),
+        paused: expired ? const Value(true) : const Value.absent(),
+        updatedAt: Value(_now),
+      ),
+    );
   }
 
   /// Recorrentes ativos com vencimento nos próximos [days] dias.
@@ -870,22 +1156,26 @@ class AppDatabase extends _$AppDatabase {
     final now = _now;
     final end = DateTime(now.year, now.month, now.day + days, 23, 59);
     return (select(recurringRules)
-          ..where((t) =>
-              t.deletedAt.isNull() &
-              t.paused.equals(false) &
-              t.nextDueDate.isBetweenValues(now, end))
+          ..where(
+            (t) =>
+                t.deletedAt.isNull() &
+                t.paused.equals(false) &
+                t.nextDueDate.isBetweenValues(now, end),
+          )
           ..orderBy([(t) => OrderingTerm.asc(t.nextDueDate)]))
         .get();
   }
 
   /// Soma dos próximos lançamentos recorrentes até [until] (receitas menos gastos).
   Future<int> projectedDeltaUntil({required DateTime until}) async {
-    final rules = await (select(recurringRules)
-          ..where((t) =>
-              t.deletedAt.isNull() &
-              t.paused.equals(false) &
-              t.nextDueDate.isSmallerOrEqualValue(until)))
-        .get();
+    final rules =
+        await (select(recurringRules)..where(
+              (t) =>
+                  t.deletedAt.isNull() &
+                  t.paused.equals(false) &
+                  t.nextDueDate.isSmallerOrEqualValue(until),
+            ))
+            .get();
     var delta = 0;
     for (final rule in rules) {
       if (rule.type == kIncome) {
@@ -907,8 +1197,9 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> upsertBudget(BudgetsCompanion data, {required String id}) async {
-    await into(budgets)
-        .insertOnConflictUpdate(data.copyWith(id: Value(id), updatedAt: Value(_now)));
+    await into(budgets).insertOnConflictUpdate(
+      data.copyWith(id: Value(id), updatedAt: Value(_now)),
+    );
   }
 
   // ---------------------------------------------------------------- goals
@@ -924,7 +1215,9 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> upsertGoal(GoalsCompanion data, {required String id}) async {
-    await into(goals).insertOnConflictUpdate(data.copyWith(id: Value(id), updatedAt: Value(_now)));
+    await into(goals).insertOnConflictUpdate(
+      data.copyWith(id: Value(id), updatedAt: Value(_now)),
+    );
   }
 
   Stream<List<GoalContribution>> watchContributions(String goalId) {
@@ -940,19 +1233,23 @@ class AppDatabase extends _$AppDatabase {
     required String note,
   }) async {
     final now = _now;
-    await into(goalContributions).insert(GoalContributionsCompanion.insert(
-      id: newId(),
-      goalId: goalId,
-      amount: amount,
-      note: Value(note),
-      date: Value(now),
-      updatedAt: Value(now),
-    ));
+    await into(goalContributions).insert(
+      GoalContributionsCompanion.insert(
+        id: newId(),
+        goalId: goalId,
+        amount: amount,
+        note: Value(note),
+        date: Value(now),
+        updatedAt: Value(now),
+      ),
+    );
     await _recomputeGoal(goalId);
   }
 
   Future<void> removeContribution(String id) async {
-    final row = await (select(goalContributions)..where((t) => t.id.equals(id))).getSingleOrNull();
+    final row = await (select(
+      goalContributions,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
     if (row == null) return;
     await softDelete('goal_contributions', id);
     await _recomputeGoal(row.goalId);
@@ -965,14 +1262,18 @@ class AppDatabase extends _$AppDatabase {
       variables: [Variable.withString(goalId)],
       readsFrom: {goalContributions},
     ).getSingle();
-    final goal = await (select(goals)..where((t) => t.id.equals(goalId))).getSingleOrNull();
+    final goal = await (select(
+      goals,
+    )..where((t) => t.id.equals(goalId))).getSingleOrNull();
     if (goal == null) return;
     final saved = total.read<int>('total');
-    await (update(goals)..where((t) => t.id.equals(goalId))).write(GoalsCompanion(
-      savedAmount: Value(saved),
-      completed: Value(saved >= goal.targetAmount),
-      updatedAt: Value(_now),
-    ));
+    await (update(goals)..where((t) => t.id.equals(goalId))).write(
+      GoalsCompanion(
+        savedAmount: Value(saved),
+        completed: Value(saved >= goal.targetAmount),
+        updatedAt: Value(_now),
+      ),
+    );
   }
 
   // ------------------------------------------------------------- settings
@@ -984,7 +1285,9 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<String?> getSetting(String key) async {
-    final row = await (select(settings)..where((t) => t.key.equals(key))).getSingleOrNull();
+    final row = await (select(
+      settings,
+    )..where((t) => t.key.equals(key))).getSingleOrNull();
     return row?.value;
   }
 
@@ -1070,60 +1373,60 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
-  static DateTime _cardDateTime(int millis) => DateTime.fromMillisecondsSinceEpoch(millis);
+  static DateTime _cardDateTime(int millis) =>
+      DateTime.fromMillisecondsSinceEpoch(millis);
 
   CreditCard _cardFromRow(QueryRow row) => CreditCard(
-        id: row.read<String>('id'),
-        name: row.read<String>('name'),
-        accountId: row.read<String>('account_id'),
-        creditLimit: row.read<int>('credit_limit'),
-        closingDay: row.read<int>('closing_day'),
-        dueDay: row.read<int>('due_day'),
-        color: row.read<int>('color'),
-        active: row.read<int>('active') == 1,
-        createdAt: _cardDateTime(row.read<int>('created_at')),
-        updatedAt: _cardDateTime(row.read<int>('updated_at')),
-        deletedAt: row.readNullable<int>('deleted_at') == null
-            ? null
-            : _cardDateTime(row.readNullable<int>('deleted_at')!),
-      );
+    id: row.read<String>('id'),
+    name: row.read<String>('name'),
+    accountId: row.read<String>('account_id'),
+    creditLimit: row.read<int>('credit_limit'),
+    closingDay: row.read<int>('closing_day'),
+    dueDay: row.read<int>('due_day'),
+    color: row.read<int>('color'),
+    active: row.read<int>('active') == 1,
+    createdAt: _cardDateTime(row.read<int>('created_at')),
+    updatedAt: _cardDateTime(row.read<int>('updated_at')),
+    deletedAt: row.readNullable<int>('deleted_at') == null
+        ? null
+        : _cardDateTime(row.readNullable<int>('deleted_at')!),
+  );
 
   Purchase _purchaseFromRow(QueryRow row) => Purchase(
-        id: row.read<String>('id'),
-        creditCardId: row.read<String>('credit_card_id'),
-        categoryId: row.readNullable<String>('category_id'),
-        subcategoryId: row.readNullable<String>('subcategory_id'),
-        establishment: row.read<String>('establishment'),
-        totalAmount: row.read<int>('total_amount'),
-        installmentCount: row.read<int>('installment_count'),
-        installmentAmount: row.read<int>('installment_amount'),
-        purchaseDate: _cardDateTime(row.read<int>('purchase_date')),
-        description: row.read<String>('description'),
-        paid: row.read<int>('paid') == 1,
-        createdAt: _cardDateTime(row.read<int>('created_at')),
-        updatedAt: _cardDateTime(row.read<int>('updated_at')),
-        deletedAt: row.readNullable<int>('deleted_at') == null
-            ? null
-            : _cardDateTime(row.readNullable<int>('deleted_at')!),
-      );
+    id: row.read<String>('id'),
+    creditCardId: row.read<String>('credit_card_id'),
+    categoryId: row.readNullable<String>('category_id'),
+    subcategoryId: row.readNullable<String>('subcategory_id'),
+    establishment: row.read<String>('establishment'),
+    totalAmount: row.read<int>('total_amount'),
+    installmentCount: row.read<int>('installment_count'),
+    installmentAmount: row.read<int>('installment_amount'),
+    purchaseDate: _cardDateTime(row.read<int>('purchase_date')),
+    description: row.read<String>('description'),
+    paid: row.read<int>('paid') == 1,
+    createdAt: _cardDateTime(row.read<int>('created_at')),
+    updatedAt: _cardDateTime(row.read<int>('updated_at')),
+    deletedAt: row.readNullable<int>('deleted_at') == null
+        ? null
+        : _cardDateTime(row.readNullable<int>('deleted_at')!),
+  );
 
   PurchaseParcel _parcelFromRow(QueryRow row) => PurchaseParcel(
-        id: row.read<String>('id'),
-        purchaseId: row.read<String>('purchase_id'),
-        installmentNumber: row.read<int>('installment_number'),
-        amount: row.read<int>('amount'),
-        dueDate: _cardDateTime(row.read<int>('due_date')),
-        paid: row.read<int>('paid') == 1,
-        paidAt: row.readNullable<int>('paid_at') == null
-            ? null
-            : _cardDateTime(row.readNullable<int>('paid_at')!),
-        createdAt: _cardDateTime(row.read<int>('created_at')),
-        updatedAt: _cardDateTime(row.read<int>('updated_at')),
-      );
+    id: row.read<String>('id'),
+    purchaseId: row.read<String>('purchase_id'),
+    installmentNumber: row.read<int>('installment_number'),
+    amount: row.read<int>('amount'),
+    dueDate: _cardDateTime(row.read<int>('due_date')),
+    paid: row.read<int>('paid') == 1,
+    paidAt: row.readNullable<int>('paid_at') == null
+        ? null
+        : _cardDateTime(row.readNullable<int>('paid_at')!),
+    createdAt: _cardDateTime(row.read<int>('created_at')),
+    updatedAt: _cardDateTime(row.read<int>('updated_at')),
+  );
 
-  Stream<List<CreditCard>> watchCreditCards({bool includeInactive = true}) => _creditStream(
-        () => getCreditCards(includeInactive: includeInactive),
-      );
+  Stream<List<CreditCard>> watchCreditCards({bool includeInactive = true}) =>
+      _creditStream(() => getCreditCards(includeInactive: includeInactive));
 
   Future<List<CreditCard>> getCreditCards({bool includeInactive = true}) async {
     final rows = await customSelect(
@@ -1153,16 +1456,17 @@ class AppDatabase extends _$AppDatabase {
     return row.read<int>('total');
   }
 
-  Stream<List<CreditCardUsage>> watchCreditCardsWithUsage() => _creditStream(
-        () async {
-          final cards = await getCreditCards();
-          final result = <CreditCardUsage>[];
-          for (final card in cards) {
-            result.add(CreditCardUsage(card: card, used: await creditCardUsed(card.id)));
-          }
-          return result;
-        },
-      );
+  Stream<List<CreditCardUsage>> watchCreditCardsWithUsage() =>
+      _creditStream(() async {
+        final cards = await getCreditCards();
+        final result = <CreditCardUsage>[];
+        for (final card in cards) {
+          result.add(
+            CreditCardUsage(card: card, used: await creditCardUsed(card.id)),
+          );
+        }
+        return result;
+      });
 
   Future<void> saveCreditCard({
     String? id,
@@ -1213,7 +1517,11 @@ class AppDatabase extends _$AppDatabase {
   Future<void> setCreditCardActive(String id, {required bool active}) async {
     await customUpdate(
       'UPDATE credit_cards SET active = ?, updated_at = ? WHERE id = ?',
-      variables: [Variable.withInt(active ? 1 : 0), Variable.withInt(DateTime.now().millisecondsSinceEpoch), Variable.withString(id)],
+      variables: [
+        Variable.withInt(active ? 1 : 0),
+        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
+        Variable.withString(id),
+      ],
     );
     _bumpCredit();
   }
@@ -1222,7 +1530,11 @@ class AppDatabase extends _$AppDatabase {
     final now = DateTime.now().millisecondsSinceEpoch;
     await customUpdate(
       'UPDATE credit_cards SET deleted_at = ?, updated_at = ? WHERE id = ?',
-      variables: [Variable.withInt(now), Variable.withInt(now), Variable.withString(id)],
+      variables: [
+        Variable.withInt(now),
+        Variable.withInt(now),
+        Variable.withString(id),
+      ],
     );
     final purchases = await customSelect(
       'SELECT id FROM purchases WHERE credit_card_id = ? AND deleted_at IS NULL',
@@ -1236,9 +1548,8 @@ class AppDatabase extends _$AppDatabase {
 
   // ------------------------------------------------- compras no cartão
 
-  Stream<List<Purchase>> watchPurchases({String? cardId}) => _creditStream(
-        () => getPurchases(cardId: cardId),
-      );
+  Stream<List<Purchase>> watchPurchases({String? cardId}) =>
+      _creditStream(() => getPurchases(cardId: cardId));
 
   Future<List<Purchase>> getPurchases({String? cardId}) async {
     final where = cardId == null ? '' : ' AND credit_card_id = ?';
@@ -1307,8 +1618,12 @@ class AppDatabase extends _$AppDatabase {
       variables: [
         Variable.withString(finalId),
         Variable.withString(creditCardId),
-        categoryId == null ? const Variable(null) : Variable.withString(categoryId),
-        subcategoryId == null ? const Variable(null) : Variable.withString(subcategoryId),
+        categoryId == null
+            ? const Variable(null)
+            : Variable.withString(categoryId),
+        subcategoryId == null
+            ? const Variable(null)
+            : Variable.withString(subcategoryId),
         Variable.withString(establishment),
         Variable.withInt(totalAmount),
         Variable.withInt(installmentCount),
@@ -1322,7 +1637,10 @@ class AppDatabase extends _$AppDatabase {
 
     for (var i = 0; i < values.length; i++) {
       final parcelId = newId();
-      final dueDate = _monthsAhead(DateTime(purchaseDate.year, purchaseDate.month, card.closingDay), i);
+      final dueDate = _monthsAhead(
+        DateTime(purchaseDate.year, purchaseDate.month, card.closingDay),
+        i,
+      );
       await customInsert(
         'INSERT INTO purchase_parcels (id, purchase_id, installment_number, amount, due_date, paid, created_at, updated_at) '
         'VALUES (?, ?, ?, ?, ?, 0, ?, ?)',
@@ -1338,23 +1656,33 @@ class AppDatabase extends _$AppDatabase {
       );
 
       final label = establishment.trim().isEmpty
-          ? (description.trim().isEmpty ? 'Compra no cartão' : description.trim())
+          ? (description.trim().isEmpty
+                ? 'Compra no cartão'
+                : description.trim())
           : establishment.trim();
       final txId = newId();
-      await into(transactions).insert(TransactionsCompanion.insert(
-        id: txId,
-        accountId: card.accountId,
-        categoryId: Value(categoryId),
-        type: kExpense,
-        amount: values[i],
-        description: Value(installmentCount > 1
-            ? '$label (${i + 1}/$installmentCount)'
-            : label),
-        date: dueDate,
-      ));
+      await into(transactions).insert(
+        TransactionsCompanion.insert(
+          id: txId,
+          accountId: card.accountId,
+          categoryId: Value(categoryId),
+          type: kExpense,
+          amount: values[i],
+          description: Value(
+            installmentCount > 1
+                ? '$label (${i + 1}/$installmentCount)'
+                : label,
+          ),
+          date: dueDate,
+        ),
+      );
       await customUpdate(
         'UPDATE transactions SET credit_card_id = ?, purchase_id = ? WHERE id = ?',
-        variables: [Variable.withString(creditCardId), Variable.withString(finalId), Variable.withString(txId)],
+        variables: [
+          Variable.withString(creditCardId),
+          Variable.withString(finalId),
+          Variable.withString(txId),
+        ],
       );
     }
 
@@ -1368,18 +1696,33 @@ class AppDatabase extends _$AppDatabase {
     );
     await customUpdate(
       'UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE purchase_id = ?',
-      variables: [Variable.withDateTime(now), Variable.withDateTime(now), Variable.withString(purchaseId)],
+      variables: [
+        Variable.withDateTime(now),
+        Variable.withDateTime(now),
+        Variable.withString(purchaseId),
+      ],
     );
   }
 
-  Future<void> _softDeletePurchaseAndParcels(String purchaseId, int nowMillis) async {
+  Future<void> _softDeletePurchaseAndParcels(
+    String purchaseId,
+    int nowMillis,
+  ) async {
     await customUpdate(
       'UPDATE purchases SET deleted_at = ?, updated_at = ? WHERE id = ?',
-      variables: [Variable.withInt(nowMillis), Variable.withInt(nowMillis), Variable.withString(purchaseId)],
+      variables: [
+        Variable.withInt(nowMillis),
+        Variable.withInt(nowMillis),
+        Variable.withString(purchaseId),
+      ],
     );
     await customUpdate(
       'UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE purchase_id = ?',
-      variables: [Variable.withDateTime(DateTime.fromMillisecondsSinceEpoch(nowMillis)), Variable.withDateTime(DateTime.fromMillisecondsSinceEpoch(nowMillis)), Variable.withString(purchaseId)],
+      variables: [
+        Variable.withDateTime(DateTime.fromMillisecondsSinceEpoch(nowMillis)),
+        Variable.withDateTime(DateTime.fromMillisecondsSinceEpoch(nowMillis)),
+        Variable.withString(purchaseId),
+      ],
     );
     await customUpdate(
       'UPDATE purchase_parcels SET paid = 1, paid_at = ? WHERE purchase_id = ? AND paid = 0',
@@ -1389,7 +1732,10 @@ class AppDatabase extends _$AppDatabase {
 
   /// Cancela (soft delete) uma compra, suas parcelas e os lançamentos gerados.
   Future<void> cancelPurchase(String id) async {
-    await _softDeletePurchaseAndParcels(id, DateTime.now().millisecondsSinceEpoch);
+    await _softDeletePurchaseAndParcels(
+      id,
+      DateTime.now().millisecondsSinceEpoch,
+    );
     _bumpCredit();
   }
 
@@ -1451,19 +1797,19 @@ class AppDatabase extends _$AppDatabase {
 
   // -------------------------------------------------------------- backup
 
-    Future<void> clearAllData() async {
-      await delete(settings).go();
-      await delete(goalContributions).go();
-      await delete(goals).go();
-      await delete(budgets).go();
-      await delete(recurringRules).go();
-      await delete(transactions).go();
-      await delete(categories).go();
-      await delete(accounts).go();
-      await customStatement('DELETE FROM purchase_parcels');
-      await customStatement('DELETE FROM purchases');
-      await customStatement('DELETE FROM credit_cards');
-      await _seedCategories();
-      await ensureDefaultAccount();
-    }
+  Future<void> clearAllData() async {
+    await delete(settings).go();
+    await delete(goalContributions).go();
+    await delete(goals).go();
+    await delete(budgets).go();
+    await delete(recurringRules).go();
+    await delete(transactions).go();
+    await delete(categories).go();
+    await delete(accounts).go();
+    await customStatement('DELETE FROM purchase_parcels');
+    await customStatement('DELETE FROM purchases');
+    await customStatement('DELETE FROM credit_cards');
+    await _seedCategories();
+    await ensureDefaultAccount();
+  }
 }

@@ -8,9 +8,8 @@ import 'database.dart';
 /// mostrar como cada tela e cada gráfico funcionam sem precisar cadastrar
 /// nada.
 ///
-/// Carregar o demo substitui todo o conteúdo atual e por isso a UI sempre
-/// confirma antes; [clear] volta o app ao estado limpo (contas e categorias
-/// padrão recriadas).
+/// Os exemplos devem ser carregados em um banco isolado (`finamind_demo`).
+/// Assim, ativar ou sair do demo nunca substitui os dados financeiros reais.
 abstract final class DemoData {
   static const settingKey = 'demo_active';
 
@@ -19,6 +18,7 @@ abstract final class DemoData {
 
   static Future<void> load(AppDatabase db) async {
     await db.clearAllData();
+
     /// O clearAllData recria a conta padrão; o demo traz as contas dele.
     await db.delete(db.accounts).go();
 
@@ -40,6 +40,7 @@ abstract final class DemoData {
       id: pets,
     );
     categories['Pets'] = pets;
+
     /// ...e uma desativada, para mostrar o estado "desligada" na lista.
     await db.setCategoryActive(categories['Educação']!, active: false);
 
@@ -89,6 +90,8 @@ abstract final class DemoData {
       ]);
     });
 
+    final transactions = <TransactionsCompanion>[];
+
     Future<void> tx({
       required String accountId,
       required String type,
@@ -100,7 +103,7 @@ abstract final class DemoData {
       String notes = '',
     }) async {
       final id = newId();
-      await db.upsertTransaction(
+      transactions.add(
         TransactionsCompanion.insert(
           id: id,
           accountId: accountId,
@@ -112,7 +115,6 @@ abstract final class DemoData {
           description: Value(description),
           notes: Value(notes),
         ),
-        id: id,
       );
     }
 
@@ -121,7 +123,9 @@ abstract final class DemoData {
       final drift = 1 + (back % 3) * 0.06;
       DateTime day(int value) {
         final candidate = DateTime(month.year, month.month, value, 12);
-        return candidate.isAfter(now) ? DateTime(today.year, today.month, today.day, 12) : candidate;
+        return candidate.isAfter(now)
+            ? DateTime(today.year, today.month, today.day, 12)
+            : candidate;
       }
 
       int scaled(int cents) => (cents * drift).round();
@@ -256,6 +260,9 @@ abstract final class DemoData {
       );
     }
 
+    // Um único lote evita centenas de mensagens serializadas com o worker WASM.
+    await db.batch((b) => b.insertAll(db.transactions, transactions));
+
     final monthKey = Formats.monthKey(now);
     await db.batch((b) {
       b.insertAll(db.budgets, [
@@ -297,7 +304,11 @@ abstract final class DemoData {
         id: id,
       );
       for (final value in contributions) {
-        await db.addContribution(goalId: id, amount: value, note: 'Depósito mensal');
+        await db.addContribution(
+          goalId: id,
+          amount: value,
+          note: 'Depósito mensal',
+        );
       }
     }
 
@@ -320,6 +331,7 @@ abstract final class DemoData {
       contributions: const [450000],
       color: 0xFF9333EA,
     );
+
     /// Meta com prazo vencido, para mostrar o aviso de atraso.
     await goal(
       name: 'Curso de inglês',
@@ -332,14 +344,19 @@ abstract final class DemoData {
     /// Espalha as contribuições mês a mês, como depósitos reais.
     final goals = await db.watchGoals().first;
     for (final g in goals) {
-      final rows = await (db.select(db.goalContributions)
-            ..where((t) => t.goalId.equals(g.id))
-            ..orderBy([(t) => OrderingTerm.asc(t.date)]))
-          .get();
+      final rows =
+          await (db.select(db.goalContributions)
+                ..where((t) => t.goalId.equals(g.id))
+                ..orderBy([(t) => OrderingTerm.asc(t.date)]))
+              .get();
       for (var i = 0; i < rows.length; i++) {
         final back = rows.length - 1 - i;
-        await (db.update(db.goalContributions)..where((t) => t.id.equals(rows[i].id))).write(
-          GoalContributionsCompanion(date: Value(DateTime(now.year, now.month - back, 5, 10))),
+        await (db.update(
+          db.goalContributions,
+        )..where((t) => t.id.equals(rows[i].id))).write(
+          GoalContributionsCompanion(
+            date: Value(DateTime(now.year, now.month - back, 5, 10)),
+          ),
         );
       }
     }
@@ -374,12 +391,25 @@ abstract final class DemoData {
       );
     }
 
-    await recurring(description: 'Salário', type: kIncome, amount: 485000, dueInDays: 2, category: 'Salário');
-    await recurring(description: 'Aluguel', type: kExpense, amount: 145000, dueInDays: 4, category: 'Moradia');
+    await recurring(
+      description: 'Salário',
+      type: kIncome,
+      amount: 485000,
+      dueInDays: 2,
+      category: 'Salário',
+    );
+    await recurring(
+      description: 'Aluguel',
+      type: kExpense,
+      amount: 145000,
+      dueInDays: 4,
+      category: 'Moradia',
+    );
     await recurring(
       description: 'Internet fibra',
       type: kExpense,
       amount: 9990,
+
       /// Vencida de propósito: mostra o alerta "gerar vencidos" na lista.
       dueInDays: -3,
       category: 'Contas fixas',

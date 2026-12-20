@@ -1303,7 +1303,7 @@ class _TxTile extends StatelessWidget {
 }
 
 /// Faixa mostrada acima do panorama enquanto o modo demonstração está ativo,
-/// com atalho para apagar os dados de exemplo.
+/// com atalho para voltar ao perfil financeiro real.
 class _DemoBanner extends ConsumerWidget {
   const _DemoBanner();
 
@@ -1343,11 +1343,11 @@ class _DemoBanner extends ConsumerWidget {
     final ok = await confirmDialog(
       context,
       title: 'Sair do modo demonstração?',
-      message: 'Os dados de exemplo serão apagados e o app volta ao estado limpo.',
+      message: 'O app volta ao seu perfil financeiro. Os dados de exemplo ficam separados neste dispositivo.',
       confirmLabel: 'Sair do demo',
     );
     if (!ok) return;
-    await DemoData.clear(ref.read(databaseProvider));
-    if (context.mounted) showAppSnack(context, 'Dados de exemplo removidos');
+    ref.read(activeDatabaseProvider.notifier).state = null;
+    if (context.mounted) showAppSnack(context, 'Voltamos aos seus dados reais; o demo foi preservado');
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
 import '../core/utils.dart';
 import 'credit_models.dart';
@@ -21,10 +22,23 @@ abstract final class AppConfig {
   static bool get hasSupabase => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 }
 
-final databaseProvider = Provider<AppDatabase>((ref) {
+final primaryDatabaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
   ref.onDispose(db.close);
   return db;
+});
+
+/// Banco separado para os exemplos fictícios, sem alterar os dados do usuário.
+final demoDatabaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase(name: 'finamind_demo');
+  ref.onDispose(db.close);
+  return db;
+});
+
+final activeDatabaseProvider = StateProvider<AppDatabase?>((ref) => null);
+
+final databaseProvider = Provider<AppDatabase>((ref) {
+  return ref.watch(activeDatabaseProvider) ?? ref.watch(primaryDatabaseProvider);
 });
 
 /// Saldo de uma conta específica.

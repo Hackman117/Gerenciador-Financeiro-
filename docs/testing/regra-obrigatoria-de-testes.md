@@ -35,3 +35,7 @@ Não enfraquecer asserções, ignorar testes, reduzir thresholds para ficar verd
 - Flutter/Dart neste ambiente: Flutter **3.50.3 stable**, Dart **3.14.3**. O projeto declara `sdk: ^3.13.5`.
 - Cobertura percentual/por linha/branches: **não medida**; `flutter test` não produz por si só relatório de cobertura.
 - Próximo gate: `flutter test --coverage`, registrar o relatório e iniciar smoke real de Web/WASM e Android. Resolver falhas sem definir percentual obrigatório antes da linha de base.
+
+## Pesquisa de soluções open source
+
+Antes de implementar comportamento novo ou adicionar dependência, registre em docs/pesquisa-open-source.md o problema, alternativas examinadas, licença, atividade, segurança, testes, compatibilidade e decisão. Quando uma implementação externa inspirar um caso de teste, transforme o cenário em teste do domínio FinaMind; não trate os testes publicados pelo projeto externo como evidência de que nosso código funciona.

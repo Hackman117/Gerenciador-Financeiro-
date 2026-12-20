@@ -32,3 +32,7 @@ Rode apenas os comandos relevantes à tarefa. Não execute dois builds Flutter c
 ## Git
 
 Antes de qualquer commit ou push, localize e confirme o repositório Git correto, leia `git status`, `git diff` e `git diff --cached`, além de `docs/git-commits-akita.md`. Prepare somente arquivos da tarefa, nunca use `git add -A`, valide os testes focados e revise o staged diff. Não crie commits nesta cópia sem `.git`; localize o checkout existente. Para publicar, confirme que o remoto é `Hackman117/Gerenciador-Financeiro-` e não o repositório de treinos.
+
+## Pesquisa e reuso open source
+
+Antes de criar uma função, ampliar uma existente ou adicionar dependência, procure projetos open source que resolvam o mesmo problema e registre evidências em docs/pesquisa-open-source.md. Compare adequação funcional, atividade/manutenção, licença e avisos, segurança, dependências, testes, compatibilidade com Flutter/Dart/Drift e custo de adaptação. Estrelas e popularidade não substituem evidência. Não copie código nem adicione pacote antes de revisar licença, origem, manutenção, segurança e compatibilidade. Inspecione código baixado antes de executá-lo; se a procedência/licença não estiver clara, use a ideia comportamental e implemente de forma independente. Reavalie quando o escopo ou a stack mudar.

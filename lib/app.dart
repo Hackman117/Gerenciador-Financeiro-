@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import 'core/theme/app_theme.dart';
 import 'data/providers.dart';
+import 'data/sync.dart';
 import 'features/auth/account_screen.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/auth/auth_screen.dart';
@@ -47,6 +48,7 @@ class FinaMindApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(syncRuntimeProvider);
     final router = ref.watch(routerProvider);
     final themeMode = ref.watch(themeModeProvider);
 
