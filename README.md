@@ -130,6 +130,10 @@ autenticação (`/entrar`, `/conta`) e criação rápida por FAB (`/nova-transac
 > banco financeiro principal sem sobrescrevê-lo. Bolsa Família e CDL usam valores ilustrativos, sem
 > afirmar que representam um benefício oficial. A escolha do perfil é restaurada ao reabrir o app;
 > sair do demo grava o retorno ao perfil real e mantém os exemplos guardados.
+> O perfil demo também inclui uma foto de cupom marcada como fictícia e sem valor fiscal, anexada a
+> uma despesa de supermercado. O arquivo fica no banco demo local e não é enviado ao Supabase.
+>
+> ![Cupom fictício do perfil demo, identificado como sem valor fiscal](assets/demo/receipt-ficticio.png)
 > Em despesas, é possível atribuir partes exatas a
 > recebimentos registrados; essa atribuição é manual e não é inferida da conta pagadora. Relatórios
 > mostram gastos por recebimento e gastos sem origem. Fontes de renda nomeadas agrupam vários recebimentos no relatório. Texto e foto de recibo são opcionais: no Android, OCR local pode sugerir comércio, data e valor para revisão. A foto permanece no banco local e não é sincronizada. OCR não salva a transação automaticamente e ainda precisa de validação em aparelho Android real.

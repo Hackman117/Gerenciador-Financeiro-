@@ -2,6 +2,18 @@
 
 Este documento registra pesquisas de soluções abertas para orientar a implementação do FinaMind. Antes de cada função nova, ampliação relevante ou dependência, procure alternativas equivalentes, registre evidências e decida se vale adotar, adaptar, usar só como referência ou rejeitar. Aprender com implementações existentes é desejável; importar código sem avaliação não é.
 
+## Avaliação: recibo fictício no modo demonstração
+
+**Data consultada: 20/12/2026.** Escopo: demonstrar anexos de compra com dados totalmente inventados, offline e sem adicionar dependência. A infraestrutura local já tem a tabela `receipt_attachments`, associada a uma transação e excluída da sincronização Supabase.
+
+| Referência | Evidência, licença, manutenção e compatibilidade | Decisão |
+|---|---|---|
+| [moshaddaque/flutter-snapbill](https://github.com/moshaddaque/flutter-snapbill) (`main`, consultado em 20/12/2026) | Flutter, Riverpod, SQLite e `image_picker`; README descreve anexos de recibo, dados seed e testes unit/widget. A página consultada mostra 3 commits e não expõe arquivo de licença no inventário. Não há OCR; o README relata persistência por caminho local, diferente do BLOB SQLite usado aqui. | **Referência comportamental apenas**: anexar foto no fluxo de despesa. Não copiar código por licença não verificável e pouca evidência de manutenção. |
+| [HuuThai127/ocr-expense-tracker](https://github.com/HuuThai127/ocr-expense-tracker) (`main`, consultado em 20/12/2026) | Flutter, SQLite e ML Kit local; a página mostra 9 commits, zero stars/forks e um README que descreve revisão manual, exemplos visuais e testes de parser/DB. A licença não ficou clara no material consultado; o parser de valores está centrado em VND e não é compatível diretamente com BRL. | **Referência comportamental apenas**: manter OCR local como sugestão e exigir revisão humana. Não copiar código ou parser sem licença clara e adaptação/testes BRL independentes. |
+| Implementação do FinaMind | Drift já persiste uma imagem por transação em BLOB local, com limite de 8 MB; teste existente cobre anexar, substituir, remover e validar tamanho. | **Implementar independentemente sem pacote**: asset pequeno com aviso visível “CUPOM FICTÍCIO / SEM VALOR FISCAL”, copiado para a despesa demo “Supermercado do mês”. Teste de seed confirma vínculo, bytes e MIME. O arquivo não é sincronizado. |
+
+As páginas públicas consultadas são [SnapBill](https://github.com/moshaddaque/flutter-snapbill) e [OCR Expense Tracker](https://github.com/HuuThai127/ocr-expense-tracker). Não foi reutilizado código externo.
+
 ## Critérios obrigatórios
 
 Para cada necessidade, registre:

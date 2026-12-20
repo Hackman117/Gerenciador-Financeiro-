@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/services.dart';
 
 import '../core/utils.dart';
 import 'database.dart';
@@ -341,6 +342,29 @@ abstract final class DemoData {
     await db.batch((b) => b.insertAll(db.transactions, transactions));
 
     final demoRows = await db.watchTransactions(limit: 1000).first;
+    final sampleReceipt = await rootBundle.load(
+      'assets/demo/receipt-ficticio.png',
+    );
+    final supermarketPurchase = demoRows.singleWhere(
+      (row) =>
+          row.type == kExpense &&
+          row.description == 'Supermercado do mês' &&
+          row.date.year == now.year &&
+          row.date.month == now.month,
+    );
+    await db
+        .into(db.receiptAttachments)
+        .insert(
+          ReceiptAttachmentsCompanion.insert(
+            transactionId: supermarketPurchase.id,
+            imageBytes: sampleReceipt.buffer.asUint8List(
+              sampleReceipt.offsetInBytes,
+              sampleReceipt.lengthInBytes,
+            ),
+            mimeType: const Value('image/png'),
+          ),
+        );
+
     final incomeSources = {
       for (final row in demoRows.where((row) => row.type == kIncome))
         '${row.description}/${Formats.monthKey(row.date)}': row,

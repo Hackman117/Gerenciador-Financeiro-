@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   initializeDateFormatting();
 
   late AppDatabase db;
@@ -174,6 +175,26 @@ void main() {
       );
     }
   });
+
+  test(
+    'demo anexa um recibo fictício à compra do supermercado deste mês',
+    () async {
+      await DemoData.load(db);
+
+      final now = DateTime.now();
+      final purchase = (await db.watchTransactions().first).singleWhere(
+        (row) =>
+            row.description == 'Supermercado do mês' &&
+            row.date.year == now.year &&
+            row.date.month == now.month,
+      );
+      final attachment = await db.watchReceiptAttachment(purchase.id).first;
+
+      expect(attachment, isNotNull);
+      expect(attachment!.mimeType, 'image/png');
+      expect(attachment.imageBytes, isNotEmpty);
+    },
+  );
 
   test('load cria orçamentos do mês, com um estourado de propósito', () async {
     await DemoData.load(db);
