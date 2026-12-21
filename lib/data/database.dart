@@ -867,13 +867,28 @@ class AppDatabase extends _$AppDatabase {
       );
 
   Future<int> totalBalance() async {
-    final list = await getAccounts();
-    var total = 0;
-    for (final account in list) {
-      if (!account.includeInTotal) continue;
-      total += await accountBalance(account.id);
-    }
-    return total;
+    final row = await customSelect(
+      'SELECT COALESCE(SUM(a.initial_balance + COALESCE(('
+      'SELECT SUM(CASE '
+      'WHEN t.type = ? AND t.account_id = a.id THEN t.amount '
+      'WHEN t.type = ? AND t.account_id = a.id THEN -t.amount '
+      'WHEN t.type = ? AND t.account_id = a.id THEN -t.amount '
+      'WHEN t.type = ? AND t.to_account_id = a.id THEN t.amount '
+      'ELSE 0 END) '
+      'FROM transactions t WHERE t.deleted_at IS NULL AND '
+      '(t.account_id = a.id OR t.to_account_id = a.id)'
+      '), 0)), 0) AS balance '
+      'FROM accounts a WHERE a.deleted_at IS NULL AND a.archived = 0 '
+      'AND a.include_in_total = 1',
+      variables: [
+        Variable.withString(kIncome),
+        Variable.withString(kExpense),
+        Variable.withString(kTransfer),
+        Variable.withString(kTransfer),
+      ],
+      readsFrom: {accounts, transactions},
+    ).getSingle();
+    return row.read<int>('balance');
   }
 
   /// Define a conta padrão usada em novas transações e recorrentes.
@@ -2516,4 +2531,15 @@ class AppDatabase extends _$AppDatabase {
     await _seedCategories();
     await ensureDefaultAccount();
   }
+}
+
+/// Perfil de demonstração com identidade Drift própria.
+///
+/// O nome físico continua separado (`finamind_demo`). Drift conta instâncias
+/// pelo tipo Dart e não pelo nome do banco; o tipo distinto evita que o aviso
+/// heurístico trate os dois perfis legítimos como uma instância duplicada.
+class DemoDatabase extends AppDatabase {
+  DemoDatabase() : super(name: 'finamind_demo');
+
+  DemoDatabase.forTesting(super.executor) : super.forTesting();
 }

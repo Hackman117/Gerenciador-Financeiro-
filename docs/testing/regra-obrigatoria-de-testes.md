@@ -29,9 +29,29 @@ Não enfraquecer asserções, ignorar testes, reduzir thresholds para ficar verd
 
 ## Linha de base
 
-- Inventário estático atualizado em 20/12/2026: 23 arquivos `*_test.dart`; a execução completa mais recente passou com 217 casos.
+- Inventário estático atualizado em 20/12/2026: 24 arquivos `*_test.dart`; a suíte completa mais recente passou com 231 casos, sem falhas nem avisos Drift.
 
 ### Execução completa posterior
+
+Em 20/12/2026, após agregar `totalBalance()` em uma consulta Drift, a execução
+`flutter test --no-pub --reporter compact` passou com **230 testes e 0 falhas**
+em 4 minutos e 23 segundos. Isso inclui o novo teste que instrumenta o executor
+e exige uma única consulta SELECT para quatro contas. A suíte emitiu avisos
+conhecidos de múltiplas instâncias `AppDatabase`; eles não foram silenciados.
+`flutter analyze --no-pub --no-fatal-infos` concluiu sem erros de compilação e
+listou **61 informações/depreciações**. A cobertura não foi medida nesta rodada.
+
+### Correção da identidade do banco demo
+
+Em 20/12/2026, a primeira execução completa após separar `DemoDatabase`
+passou com **231 casos e 0 falhas**, mas revelou avisos de Drift em dois testes
+que abriam bancos instrumentados/legados ao lado do banco padrão, com
+executores diferentes. Fixtures explícitas por subtipo foram usadas em
+`database_test.dart` e `transactions_test.dart`; os conjuntos focados passaram
+com 18 e 24 casos, respectivamente. A segunda execução completa passou com
+**231 casos e 0 falhas**, sem avisos de múltiplas instâncias Drift.
+`flutter analyze --no-pub --no-fatal-infos` também concluiu sem erros e listou
+**61 informações**. Cobertura não foi medida nesta rodada.
 
 Em 20/12/2026, `flutter test --no-pub --reporter compact` concluiu com **217
 testes e 0 falhas**. A execução levou 2 minutos e 48 segundos. Incluiu os testes

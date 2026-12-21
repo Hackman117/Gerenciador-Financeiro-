@@ -330,6 +330,22 @@ void main() {
     expect(await DemoData.isLoaded(db), isTrue);
   });
 
+  test('load traz itens fictícios para a lista de compras', () async {
+    await DemoData.load(db);
+
+    final items = await db.getShoppingItems();
+    expect(
+      items.map((item) => item.name),
+      containsAll(['Arroz 5 kg', 'Feijão 1 kg', 'Banana']),
+    );
+    expect(
+      items.singleWhere((item) => item.name == 'Arroz 5 kg').quantity,
+      '1 pacote',
+    );
+    expect(items.any((item) => !item.checked), isTrue);
+    expect(items.any((item) => item.checked), isTrue);
+  });
+
   test('dados alimentam todos os gráficos do app', () async {
     await DemoData.load(db);
 

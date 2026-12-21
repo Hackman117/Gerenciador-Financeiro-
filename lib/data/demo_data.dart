@@ -25,6 +25,28 @@ abstract final class DemoData {
 
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
+
+    await db.batch((batch) {
+      batch.insertAll(db.shoppingListItems, [
+        ShoppingListItemsCompanion.insert(
+          id: newId(),
+          name: 'Arroz 5 kg',
+          quantity: const Value('1 pacote'),
+        ),
+        ShoppingListItemsCompanion.insert(
+          id: newId(),
+          name: 'Feijão 1 kg',
+          quantity: const Value('2 pacotes'),
+        ),
+        ShoppingListItemsCompanion.insert(
+          id: newId(),
+          name: 'Banana',
+          quantity: const Value('6 unidades'),
+          checked: const Value(true),
+        ),
+      ]);
+    });
+
     final categories = {for (final c in await db.getCategories()) c.name: c.id};
 
     /// Categoria personalizada (mostra ícone/cor próprios na aba Categorias)...

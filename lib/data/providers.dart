@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
 import '../core/utils.dart';
+import '../core/startup_timing.dart';
 import 'credit_models.dart';
 import 'database.dart';
 import 'demo_data.dart';
@@ -46,7 +47,7 @@ final primaryDatabaseProvider = Provider<AppDatabase>((ref) {
 
 /// Banco separado para os exemplos fictícios, sem alterar os dados do usuário.
 final demoDatabaseProvider = Provider<AppDatabase>((ref) {
-  final db = AppDatabase(name: 'finamind_demo');
+  final db = DemoDatabase();
   ref.onDispose(db.close);
   return db;
 });
@@ -232,56 +233,62 @@ class DashboardLoadTimeoutException implements Exception {
   const DashboardLoadTimeoutException();
 }
 
-Future<DashboardData> loadDashboardData(AppDatabase db) async {
+Future<DashboardData> loadDashboardData(AppDatabase db) => measureStartupStep(
+  'dashboard.queries',
+  () => _loadDashboardData(db),
+  report: reportStartupMeasurement,
+);
+
+Future<DashboardData> _loadDashboardData(AppDatabase db) async {
   final now = DateTime.now();
   final monthStart = DateTime(now.year, now.month, 1);
   final monthEnd = endOfDay(DateTime(now.year, now.month + 1, 0));
 
-  final balance = await db.totalBalance();
-  final income = await db.sumByType(kIncome, from: monthStart, to: monthEnd);
-  final expense = await db.sumByType(kExpense, from: monthStart, to: monthEnd);
-
-  final expensesPie = await db.categoryBreakdown(
-    kExpense,
-    from: monthStart,
-    to: monthEnd,
-  );
-  final incomesPie = await db.categoryBreakdown(
-    kIncome,
-    from: monthStart,
-    to: monthEnd,
-  );
-
-  final cats = await db.getCategories();
+  // Estas leituras não dependem umas das outras. Iniciá-las juntas evita que
+  // cada ida ao Drift (especialmente pelo worker WASM) acrescente uma espera.
+  final previousStart = DateTime(now.year, now.month - 1, 1);
+  final previousEnd = endOfDay(DateTime(now.year, now.month, 0));
+  final readsFuture = Future.wait<Object?>([
+    db.totalBalance(),
+    db.sumByType(kIncome, from: monthStart, to: monthEnd),
+    db.sumByType(kExpense, from: monthStart, to: monthEnd),
+    db.maxAmountByType(kExpense, from: monthStart, to: monthEnd),
+    db.sumByType(kIncome, from: previousStart, to: previousEnd),
+    db.sumByType(kExpense, from: previousStart, to: previousEnd),
+    db.categoryBreakdown(kExpense, from: monthStart, to: monthEnd),
+    db.categoryBreakdown(kIncome, from: monthStart, to: monthEnd),
+    db.getCategories(),
+    db.monthlySummary(6),
+    db.watchTransactions(from: monthStart, limit: 5).first,
+    db.getAccounts(),
+    db.monthlyGoals(),
+    db.watchBudgets(Formats.monthKey(now)).first,
+    db.upcomingRecurring(),
+    db.projectedDeltaUntil(until: monthEnd),
+    db.watchGoals().first,
+  ]);
+  final reads = await readsFuture;
+  final balance = reads[0] as int;
+  final income = reads[1] as int;
+  final expense = reads[2] as int;
+  final largest = reads[3] as int;
+  final prevIncome = reads[4] as int;
+  final prevExpense = reads[5] as int;
+  final expensesPie = reads[6] as List<({String categoryId, int amount})>;
+  final incomesPie = reads[7] as List<({String categoryId, int amount})>;
+  final cats = reads[8] as List<Category>;
   final categories = {for (final c in cats) c.id: c};
-
-  final monthly = await db.monthlySummary(6);
-  final recent = await db.watchTransactions(from: monthStart, limit: 5).first;
-  final accounts = await db.getAccounts();
-
-  final largest = await db.maxAmountByType(
-    kExpense,
-    from: monthStart,
-    to: monthEnd,
-  );
+  final monthly = reads[9] as List<({String month, int income, int expense})>;
+  final recent = reads[10] as List<Tx>;
+  final accounts = reads[11] as List<Account>;
   final daysElapsed = now.day;
   final dailyAvg = daysElapsed == 0 ? 0.0 : expense / daysElapsed;
   final savingsRate = income == 0
       ? 0.0
       : ((income - expense) / income).clamp(0.0, 1.0);
 
-  final prevStart = DateTime(now.year, now.month - 1, 1);
-  final prevEnd = endOfDay(DateTime(now.year, now.month, 0));
-  final prevIncome = await db.sumByType(kIncome, from: prevStart, to: prevEnd);
-  final prevExpense = await db.sumByType(
-    kExpense,
-    from: prevStart,
-    to: prevEnd,
-  );
-
-  final monthGoals = await db.monthlyGoals();
-
-  final budgets = await db.watchBudgets(Formats.monthKey(now)).first;
+  final monthGoals = reads[12] as ({int expense, int income, int savings});
+  final budgets = reads[13] as List<Budget>;
   var budgetLimit = 0;
   var budgetSpent = 0;
   var budgetOver = 0;
@@ -295,9 +302,9 @@ Future<DashboardData> loadDashboardData(AppDatabase db) async {
     }
   }
 
-  final upcoming = await db.upcomingRecurring();
-  final projectedDelta = await db.projectedDeltaUntil(until: monthEnd);
-  final savingsGoals = await db.watchGoals().first;
+  final upcoming = reads[14] as List<RecurringRule>;
+  final projectedDelta = reads[15] as int;
+  final savingsGoals = reads[16] as List<Goal>;
 
   return DashboardData(
     balance: balance,

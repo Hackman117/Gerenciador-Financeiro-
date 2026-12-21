@@ -31,14 +31,14 @@ void main() {
   initializeDateFormatting();
 
   late AppDatabase db;
-  late AppDatabase demoDb;
+  late DemoDatabase demoDb;
   late ProviderContainer container;
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     db = await binding.runAsync(() async => AppDatabase.forTesting(NativeDatabase.memory())) ??
         AppDatabase.forTesting(NativeDatabase.memory());
-    demoDb = AppDatabase.forTesting(NativeDatabase.memory());
+    demoDb = DemoDatabase.forTesting(NativeDatabase.memory());
     container = ProviderContainer(
       overrides: [
         primaryDatabaseProvider.overrideWithValue(db),

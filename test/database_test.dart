@@ -3,6 +3,13 @@ import 'package:drift/native.dart';
 import 'package:finamind/data/database.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Banco legado isolado usado para validar migrações ao lado do banco atual.
+/// Drift conta instâncias pelo tipo Dart; o subtipo deixa clara a coexistência
+/// intencional de executores independentes no mesmo teste.
+class LegacyMigrationTestDatabase extends AppDatabase {
+  LegacyMigrationTestDatabase.forTesting(super.executor) : super.forTesting();
+}
+
 void main() {
   late AppDatabase db;
 
@@ -24,7 +31,7 @@ void main() {
   });
 
   test('migra v8 para tabelas Drift e preserva cartão, compra e parcela', () async {
-    final oldDatabase = AppDatabase.forTesting(
+    final oldDatabase = LegacyMigrationTestDatabase.forTesting(
       NativeDatabase.memory(
         setup: (raw) {
           raw.execute('PRAGMA user_version = 8');
@@ -70,7 +77,7 @@ void main() {
   for (final version in [1, 2]) {
     test('migra o banco v$version até v9 e mantém o lançamento', () async {
       final hasVersionTwoColumns = version >= 2;
-      final oldDatabase = AppDatabase.forTesting(
+      final oldDatabase = LegacyMigrationTestDatabase.forTesting(
         NativeDatabase.memory(
           setup: (raw) {
             raw.execute('PRAGMA user_version = $version');
@@ -138,7 +145,7 @@ void main() {
   }
 
   test('migra o banco v3 até v9 e preserva as transações existentes', () async {
-    final oldDatabase = AppDatabase.forTesting(
+    final oldDatabase = LegacyMigrationTestDatabase.forTesting(
       NativeDatabase.memory(
         setup: (raw) {
           raw.execute('PRAGMA user_version = 3');

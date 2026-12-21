@@ -292,6 +292,20 @@ Política de backup/exportação e OCR continuam itens separados.
 
 A lista fica offline no SQLite e pode sincronizar quando o Supabase estiver configurado. A migração remota tem RLS por usuário, mas precisa ser aplicada e validada num projeto de teste antes de ativar esse fluxo com contas reais. Não há associação automática com receitas, despesas ou cartões.
 
+O seed do modo demo carrega três itens fictícios em um lote Drift, com exemplos pendentes e um já marcado; isso permite explorar os dois estados sem criar transações financeiras. A implementação usa o schema e o banco demo isolado do FinaMind. KitchenOwl segue como referência de interação rápida e marcação; nenhum código ou dependência externa foi reutilizado.
+
+## Avaliação: medir a demora de inicialização Web
+
+**Data consultada: 20/12/2026.** Escopo: identificar se a demora observada após recarga acontece no locale, na abertura de cada banco Drift, na restauração de perfil ou na consulta do dashboard. Não alterar o protocolo de armazenamento nem incluir dados financeiros em logs.
+
+| Referência | Evidência, licença, manutenção e compatibilidade | Decisão |
+|---|---|---|
+| [simolus3/drift — exemplo multiplataforma](https://github.com/simolus3/drift/tree/develop/examples/app) | Exemplo oficial Flutter/Dart usando Drift em Android, iOS, desktop e Web; herda licença MIT do repositório. O projeto principal mantém releases e testes de banco, e o README orienta compilar o worker Web e testar o Drift sem canais Flutter. É compatível com a stack e não requer copiar o app todo. O exemplo não fornece tempos por fase de bootstrap. | **Referência para testar e separar banco/plataforma**, não solução pronta de instrumentação. |
+| [JakaSprout/flutter_base_app](https://github.com/JakaSprout/flutter_base_app) | README propõe Talker para logging, Drift/Riverpod e estrutura offline-first, mas a página consultada mostra somente um commit e não apresenta arquivo de licença no inventário. O logger acrescentaria dependência e configuração para este diagnóstico pequeno. | **Rejeitar como dependência** por manutenção/procedência insuficientes e custo desnecessário. |
+| `Stopwatch` do Dart + saída de debug do Flutter | APIs já disponíveis no SDK, sem pacote, rede, segredo ou captura de valores do banco. Podem medir fases assíncronas e retornar o mesmo resultado ou propagar o mesmo erro. | **Implementar de forma independente e temporária**, condicionada a debug. Registrar somente nome da etapa, duração e tipo de erro; nunca nome de conta, saldo, descrição ou SQL. Remover ou reduzir a instrumentação após identificar a etapa lenta. |
+
+Não foi copiado código externo nem alterado o esquema. A validação deve cobrir o helper temporal (sucesso e exceção), testes atuais de bootstrap/dashboard e uma recarga Web observada no log do `flutter run`.
+
 ## Avaliação: meta explícita de compra
 
 **Data consultada: 20/12/2026.** Escopo: diferenciar “quero juntar dinheiro” de “quero comprar este item”, mantendo valor alvo, aportes e progresso no banco local.
@@ -340,4 +354,27 @@ Também foi avaliado [`flutter_launcher_icons`](https://pub.dev/packages/flutter
 
 ### Ícone nativo Android com a marca vetorial existente
 
-Em 20/12/2026, a comparação com a [documentação oficial de ícones adaptativos Android](https://developer.android.com/develop/ui/compose/system/icon_design_adaptive) levou a uma extensão sem dependência: `mipmap-anydpi-v21` contém um `VectorDrawable` legado para Android 21–25; `mipmap-anydpi-v26` usa camadas foreground/background adaptativas e declara uma camada monocromática, disponível no sistema a partir do Android 13 (API 33). O foreground repete o mesmo traçado e cores do símbolo mantido em `assets/finamind-logo.svg` e no `CustomPainter` do shell. A definição foi escrita como XML nativo, sem importar código externo. Os XMLs passaram por parse estático, mas o build e a conferência no emulador continuam pendentes devido à instalação do NDK bloqueada pelos termos do SDK. O asset iOS continua pendente de rasterização e inspeção em tamanhos pequenos.
+
+## Leitura concorrente das consultas do Panorama
+
+Consulta de 20/12/2026: a documentação oficial Dart descreve `Future.wait` para iniciar operações assíncronas independentes e aguardar o conjunto; o texto é mantido em `dart-lang/site-www` sob BSD-3-Clause, compatível com o SDK declarado pelo app. O Drift já usado pelo FinaMind oferece futures e streams de consulta sem dependência nova; sua documentação observa que streams reexecutam consultas quando tabelas mudam. Para a leitura inicial, aguardar o primeiro valor de orçamento e metas é suficiente.
+
+Decisão: adaptar o padrão oficial com `Future.wait<Object?>` na função do dashboard, iniciando em conjunto consultas independentes de saldo, totais, categorias, séries, contas, metas e recorrências. A escrita continua fora dessa função; os valores em centavos, datas e cálculos não mudam. O gasto agregado por categoria continua condicionado à existência de orçamento. Não copiar código externo nem adicionar pacote. O teste `carrega consultas independentes do Panorama em concorrência` mede se mais de uma leitura ficou ativa; a primeira execução falhou com pico 1, e passou após a alteração. Fontes: [guia oficial Dart para Future.wait](https://dart.dev/libraries/dart-async#waiting-for-multiple-futures), [fonte e licença do site Dart](https://github.com/dart-lang/site-www), [streams Drift](https://drift.simonbinder.eu/dart_api/streams/).
+
+Limite da decisão: `Future.wait` permite sobreposição assíncrona, mas não garante paralelismo SQL no executor Drift. O teste confirma concorrência na camada provider, não uma redução específica de milissegundos em Web/WASM. Medir o navegador antes de declarar melhoria de tempo; se o executor serializar as operações, considerar uma consulta agregada única e testá-la preservando os valores existentes.
+
+## Agregação do saldo total com Drift
+
+**Consulta e versão:** 20/12/2026; Drift 2.35.1 já fixado pelo app. O projeto upstream `simolus3/drift` usa licença MIT, mantém API para consultas SQL e fornece `QueryInterceptor`/`interceptWith` como forma suportada de observar chamadas do executor. A documentação oficial mostra o interceptor aplicado a um executor e descreve seu uso para instrumentação, sem exigir outro pacote.
+
+O teste de regressão criou quatro contas com receitas e contou consultas `SELECT` no `totalBalance()`: antes da mudança foram cinco (listagem + uma por saldo), e o teste falhou por essa razão. A implementação foi adaptada como uma consulta agregada no Drift. Não foi copiado código do projeto externo nem introduzida dependência. Compatibilidade: mesma API Drift/SQLite local, apropriada ao executor Web/WASM já usado. Segurança: os valores não são logados; o interceptor de contagem existe apenas no teste.
+
+**Decisão:** adaptar o padrão de consulta agregada e o `QueryInterceptor` em teste. A licença MIT é permissiva; a API é mantida pelo projeto e os testes locais focados passaram. A asserção prova a redução de cinco leituras para uma no contrato desse método, não tempo de execução no navegador. Fontes: [documentação Drift sobre tracing e interceptors](https://drift.simonbinder.eu/examples/tracing/), [licença MIT do Drift](https://github.com/simolus3/drift/blob/develop/LICENSE).
+
+## Aviso de múltiplas instâncias Drift para bancos separados
+
+**Consulta: 20/12/2026.** Inspecionados os fontes das versões já fixadas no cache do projeto: `drift 2.35.1` e `drift_flutter 0.3.1`. O primeiro mantém o contador `_openedDbCount` por `runtimeType` da classe gerada e avisa ao criar mais de uma instância desse tipo. O aviso descreve risco quando ambas compartilham o mesmo `QueryExecutor`; ele não compara nomes físicos nem a identidade dos executores. O segundo abre a instância Web com o `databaseName` recebido. Os pacotes são open source sob MIT e são dependências existentes, compatíveis com Flutter/Dart/SQLite; não foi baixado nem executado código de terceiros nesta investigação.
+
+No FinaMind, `AppDatabase` e `AppDatabase(name: 'finamind_demo')` eram bancos intencionalmente separados, mas de mesmo tipo Dart. Em vez de silenciar a proteção global, a adaptação criou `DemoDatabase extends AppDatabase` com construtor de teste próprio; nome e executor permanecem separados e as APIs/schema herdados são os mesmos. Testes verificam que é subtipo com `runtimeType` distinto e exercitam providers e telas sem o aviso. O teste não prova por si só isolamento físico no navegador, já coberto pelo nome local distinto e pela inspeção visual do demo; esse isolamento continua merecendo teste de integração específico.
+
+**Decisão:** adaptar o mecanismo de identidade de tipo, sem copiar código upstream ou adicionar dependências. A fonte explica a heurística e a MIT permite estudar o projeto, mas a solução local é uma mudança independente e pequena. Além do subtipo de produção `DemoDatabase`, os testes usam subtipos para declarar bancos legados e instrumentados que coexistem com executores separados. A suíte completa passou com 231 casos e nenhum aviso Drift; os testes focados de banco e transações passaram com 18 e 24 casos. Referências: [fonte Drift 2.35.1](https://github.com/simolus3/drift/blob/drift-2.35.1/lib/src/runtime/api/db_base.dart), [fonte drift_flutter 0.3.1](https://github.com/simolus3/drift_flutter/blob/drift_flutter-v0.3.1/lib/src/web.dart), [licença MIT do Drift](https://github.com/simolus3/drift/blob/develop/LICENSE).

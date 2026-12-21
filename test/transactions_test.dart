@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show ApplyInterceptor, QueryInterceptor, Value;
 import 'package:drift/native.dart';
 import 'package:finamind/core/utils.dart';
 import 'package:finamind/data/database.dart';
@@ -6,6 +6,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'helpers/seed.dart';
+
+class _SelectCounter extends QueryInterceptor {
+  var selectCount = 0;
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    selectCount++;
+    return executor.runSelect(statement, args);
+  }
+}
+
+/// Isola o executor instrumentado do banco comum aberto por cada teste.
+class _MeasuredTestDatabase extends AppDatabase {
+  _MeasuredTestDatabase.forTesting(super.executor) : super.forTesting();
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -42,6 +61,28 @@ void main() {
       .first;
 
   group('saldo', () {
+    test('totalBalance le contas e lancamentos em uma consulta', () async {
+      final counter = _SelectCounter();
+      final measuredDb = _MeasuredTestDatabase.forTesting(
+        NativeDatabase.memory().interceptWith(counter),
+      );
+      addTearDown(measuredDb.close);
+      for (var i = 0; i < 4; i++) {
+        final id = 'account-$i';
+        await seedAccount(measuredDb, id: id, name: 'Conta $i');
+        await seedTx(
+          measuredDb,
+          accountId: id,
+          type: kIncome,
+          amount: 1000 + i,
+        );
+      }
+
+      counter.selectCount = 0;
+      expect(await measuredDb.totalBalance(), 4006);
+      expect(counter.selectCount, 1);
+    });
+
     test('receita soma, despesa subtrai (valores em centavos)', () async {
       final acc = await seedAccount(db, initialBalance: 10000);
       await seedTx(db, accountId: acc, type: kIncome, amount: 5000);
