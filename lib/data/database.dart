@@ -97,7 +97,9 @@ class Users extends Table {
 @DataClassName('Tx')
 class Transactions extends Table {
   TextColumn get id => text()();
+  @ReferenceName('accountTransactions')
   TextColumn get accountId => text().references(Accounts, #id)();
+  @ReferenceName('transferDestinationTransactions')
   TextColumn get toAccountId => text().nullable().references(Accounts, #id)();
   TextColumn get categoryId => text().nullable().references(Categories, #id)();
   TextColumn get type => text()();
