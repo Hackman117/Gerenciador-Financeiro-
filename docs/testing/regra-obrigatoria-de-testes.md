@@ -29,7 +29,19 @@ Não enfraquecer asserções, ignorar testes, reduzir thresholds para ficar verd
 
 ## Linha de base
 
-- Inventário estático atualizado em 20/12/2026: 24 arquivos `*_test.dart`; a suíte completa mais recente passou com 231 casos, sem falhas nem avisos Drift.
+- Inventário estático atualizado em 20/12/2026: 24 arquivos `*_test.dart`; a suíte completa mais recente passou com 232 casos, sem falhas nem avisos Drift.
+
+### Primeira extração de DAO
+
+Em 20/12/2026, `TransactionsDao` recebeu a leitura reativa e o upsert básico
+dos lançamentos, mantendo os métodos de fachada do `AppDatabase`. O teste
+adicionado valida chamada direta do DAO e compatibilidade pela fachada.
+`flutter test --no-pub --reporter compact test/transactions_test.dart` passou
+com **25 testes e 0 falhas**. Depois da geração Drift e da extração,
+`flutter test --no-pub --reporter compact` passou com **232 testes e 0 falhas**
+em 1 minuto e 58 segundos. `flutter analyze --no-pub --no-fatal-infos` terminou
+sem erros e listou **61 informações/depreciações**. A cobertura não foi medida
+novamente nesta etapa.
 
 ### Execução completa posterior
 

@@ -1,4 +1,5 @@
-import 'package:drift/drift.dart' show ApplyInterceptor, QueryInterceptor, Value;
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, QueryInterceptor, Value;
 import 'package:drift/native.dart';
 import 'package:finamind/core/utils.dart';
 import 'package:finamind/data/database.dart';
@@ -59,6 +60,28 @@ void main() {
         limit: limit,
       )
       .first;
+
+  test('DAO de transações e fachada preservam o mesmo acesso', () async {
+    await seedAccount(db, id: 'dao-account');
+    const transactionId = 'dao-transaction';
+    await db.transactionsDao.upsertTransaction(
+      TransactionsCompanion.insert(
+        id: transactionId,
+        accountId: 'dao-account',
+        type: kIncome,
+        amount: 1250,
+        date: DateTime(2026, 12, 20),
+        description: const Value('Receita pela DAO'),
+      ),
+      id: transactionId,
+    );
+
+    expect(
+      (await db.transactionsDao.watchTransactions().first).single.description,
+      'Receita pela DAO',
+    );
+    expect((await db.watchTransactions().first).single.id, transactionId);
+  });
 
   group('saldo', () {
     test('totalBalance le contas e lancamentos em uma consulta', () async {

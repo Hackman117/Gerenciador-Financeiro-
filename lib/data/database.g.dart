@@ -9732,6 +9732,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PurchaseParcelsTable purchaseParcels = $PurchaseParcelsTable(
     this,
   );
+  late final TransactionsDao transactionsDao = TransactionsDao(
+    this as AppDatabase,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();

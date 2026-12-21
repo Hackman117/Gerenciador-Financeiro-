@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../core/utils.dart';
 import 'credit_models.dart';
+import 'transactions_dao.dart';
 
 part 'database.g.dart';
 
@@ -365,6 +366,7 @@ const int maxReceiptAttachmentBytes = 8 * 1024 * 1024;
     Purchases,
     PurchaseParcels,
   ],
+  daos: [TransactionsDao],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase({String name = 'finamind'}) : super(_openConnection(name));
@@ -631,8 +633,7 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> upsertShoppingListItemFromRemote(
     ShoppingListItemsCompanion data,
-  ) =>
-      into(shoppingListItems).insertOnConflictUpdate(data);
+  ) => into(shoppingListItems).insertOnConflictUpdate(data);
 
   Stream<List<ShoppingListItem>> watchShoppingItems() =>
       (select(shoppingListItems)
@@ -978,34 +979,20 @@ class AppDatabase extends _$AppDatabase {
     String? categoryId,
     String? search,
     int limit = 500,
-  }) {
-    var query = select(transactions)..where((t) => t.deletedAt.isNull());
-    if (from != null) query.where((t) => t.date.isBiggerOrEqualValue(from));
-    if (to != null) query.where((t) => t.date.isSmallerOrEqualValue(to));
-    if (type != null) query.where((t) => t.type.equals(type));
-    if (accountId != null) query.where((t) => t.accountId.equals(accountId));
-    if (categoryId != null) query.where((t) => t.categoryId.equals(categoryId));
-    final term = search?.trim();
-    if (term != null && term.isNotEmpty) {
-      final like = '%$term%';
-      query.where((t) => t.description.like(like) | t.notes.like(like));
-    }
-    query.orderBy([
-      (t) => OrderingTerm.desc(t.date),
-      (t) => OrderingTerm.desc(t.createdAt),
-    ]);
-    query.limit(limit);
-    return query.watch();
-  }
+  }) => transactionsDao.watchTransactions(
+    from: from,
+    to: to,
+    type: type,
+    accountId: accountId,
+    categoryId: categoryId,
+    search: search,
+    limit: limit,
+  );
 
   Future<void> upsertTransaction(
     TransactionsCompanion data, {
     required String id,
-  }) async {
-    await into(transactions).insertOnConflictUpdate(
-      data.copyWith(id: Value(id), updatedAt: Value(_now)),
-    );
-  }
+  }) => transactionsDao.upsertTransaction(data, id: id);
 
   Stream<List<IncomeSource>> watchFundingSources() =>
       (select(incomeSources)
